@@ -1,0 +1,13 @@
+# Compilacion
+cmake-build-*/
+build/
+*.exe
+*.o
+*.obj
+
+# IDE
+.idea/
+.vscode/
+
+# Datos locales del juego
+partidas.json
