@@ -9,17 +9,17 @@ namespace {
 void validarBase(int valor, const char* campo, const std::string& nombre) {
     // En los juegos reales ninguna estadistica base pasa de 255.
     if (valor < 1 || valor > 255) {
-        throw ErrorDatosInvalidos(std::string("Estadistica '") + campo + "' fuera de rango en " + nombre);
+        throw ErrorDatosInvalidos(std::string("Estadística '") + campo + "' fuera de rango en " + nombre);
     }
 }
 } // namespace
 
 Pokemon::Pokemon(const DatosPokemon& d, int nivel)
     : id_(d.id), nombre_(d.nombre), tipos_(d.tipos), nivel_(nivel), stats_(), vida_(0) {
-    if (id_ < 1) throw ErrorDatosInvalidos("Id de Pokemon invalido");
-    if (nombre_.empty() || nombre_.size() > 40) throw ErrorDatosInvalidos("Nombre de Pokemon invalido");
+    if (id_ < 1) throw ErrorDatosInvalidos("Id de Pokémon inválido");
+    if (nombre_.empty() || nombre_.size() > 40) throw ErrorDatosInvalidos("Nombre de Pokémon inválido");
     if (tipos_.empty() || tipos_.size() > 2) throw ErrorDatosInvalidos(nombre_ + " debe tener uno o dos tipos");
-    if (nivel_ < 1 || nivel_ > 100) throw ErrorDatosInvalidos("Nivel invalido");
+    if (nivel_ < 1 || nivel_ > 100) throw ErrorDatosInvalidos("Nivel inválido");
     if (d.movimientos.empty() || d.movimientos.size() > MAX_MOVIMIENTOS)
         throw ErrorDatosInvalidos(nombre_ + " debe tener entre 1 y 4 movimientos");
 

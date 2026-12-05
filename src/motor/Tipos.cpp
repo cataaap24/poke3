@@ -14,10 +14,10 @@ struct InfoTipo {
 
 const std::array<InfoTipo, NUM_TIPOS> INFO = {{
     {"normal", "Normal"},     {"fire", "Fuego"},      {"water", "Agua"},
-    {"grass", "Planta"},      {"electric", "Electrico"}, {"ice", "Hielo"},
+    {"grass", "Planta"},      {"electric", "Eléctrico"}, {"ice", "Hielo"},
     {"fighting", "Lucha"},    {"poison", "Veneno"},   {"ground", "Tierra"},
-    {"flying", "Volador"},    {"psychic", "Psiquico"}, {"bug", "Bicho"},
-    {"rock", "Roca"},         {"ghost", "Fantasma"},  {"dragon", "Dragon"},
+    {"flying", "Volador"},    {"psychic", "Psíquico"}, {"bug", "Bicho"},
+    {"rock", "Roca"},         {"ghost", "Fantasma"},  {"dragon", "Dragón"},
     {"dark", "Siniestro"},    {"steel", "Acero"},     {"fairy", "Hada"},
 }};
 

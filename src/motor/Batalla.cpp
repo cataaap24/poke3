@@ -56,7 +56,7 @@ Batalla::Batalla(std::unique_ptr<Entrenador> j1, std::unique_ptr<Entrenador> j2,
 // Consultas
 // ---------------------------------------------------------------------------
 void Batalla::validarLado(int lado) const {
-    if (lado != 0 && lado != 1) throw ErrorAccionInvalida("Jugador invalido: debe ser 0 o 1");
+    if (lado != 0 && lado != 1) throw ErrorAccionInvalida("Jugador inválido: debe ser 0 o 1");
 }
 
 const Entrenador& Batalla::entrenador(int lado) const {
@@ -134,11 +134,11 @@ void Batalla::entrarPokemon(int lado, int indice) {
 // ---------------------------------------------------------------------------
 std::vector<Evento> Batalla::registrarAccion(int lado, std::unique_ptr<Accion> accion) {
     validarLado(lado);
-    if (fase_ == Fase::Terminada) throw ErrorEstadoBatalla("La batalla ya termino");
-    if (fase_ != Fase::EsperandoAcciones) throw ErrorEstadoBatalla("Primero hay que escoger que Pokemon entra");
+    if (fase_ == Fase::Terminada) throw ErrorEstadoBatalla("La batalla ya terminó");
+    if (fase_ != Fase::EsperandoAcciones) throw ErrorEstadoBatalla("Primero hay que escoger qué Pokémon entra");
     if (entrenadores_[lado]->esCPU()) throw ErrorEstadoBatalla("Ese jugador lo controla la CPU");
-    if (pendientes_[lado]) throw ErrorEstadoBatalla(entrenadores_[lado]->nombre() + " ya escogio su accion");
-    if (!accion) throw ErrorAccionInvalida("Accion vacia");
+    if (pendientes_[lado]) throw ErrorEstadoBatalla(entrenadores_[lado]->nombre() + " ya escogió su accion");
+    if (!accion) throw ErrorAccionInvalida("Acción vacía");
 
     accion->validar(*this, lado); // si no es valida lanza y no se guarda nada
     const size_t inicio = historial_.size();
@@ -156,7 +156,7 @@ std::vector<Evento> Batalla::registrarReemplazo(int lado, int indicePokemon) {
     }
     const Equipo& eq = entrenadores_[lado]->equipo();
     if (!eq.puedeEntrar(indicePokemon)) {
-        throw ErrorAccionInvalida("Ese Pokemon no puede entrar al combate");
+        throw ErrorAccionInvalida("Ese Pokémon no puede entrar al combate");
     }
     const size_t inicio = historial_.size();
     entrarPokemon(lado, indicePokemon);
@@ -167,7 +167,7 @@ std::vector<Evento> Batalla::registrarReemplazo(int lado, int indicePokemon) {
 
 std::vector<Evento> Batalla::rendirse(int lado) {
     validarLado(lado);
-    if (fase_ == Fase::Terminada) throw ErrorEstadoBatalla("La batalla ya termino");
+    if (fase_ == Fase::Terminada) throw ErrorEstadoBatalla("La batalla ya terminó");
     const size_t inicio = historial_.size();
     ganador_ = rival(lado);
     fase_ = Fase::Terminada;
@@ -186,7 +186,7 @@ void Batalla::pedirAccionesCPU() {
         // Red de seguridad: si la IA propusiera algo invalido, ataca con el
         // primer movimiento disponible en vez de colgar la batalla.
         try {
-            if (!a) throw ErrorAccionInvalida("La IA no decidio");
+            if (!a) throw ErrorAccionInvalida("La IA no decidió");
             a->validar(*this, lado);
         } catch (const ErrorJuego&) {
             a = std::make_unique<AccionAtacar>(-1);
@@ -262,7 +262,7 @@ bool Batalla::verificarFin() {
     e.tipo = TipoEvento::Fin;
     if (cae0 && cae1) {
         ganador_ = EMPATE;
-        e.texto = "¡Los dos equipos han caido! Es un empate.";
+        e.texto = "¡Los dos equipos han caído! Es un empate.";
     } else {
         ganador_ = cae0 ? 1 : 0;
         e.texto = "¡" + entrenadores_[ganador_]->nombre() + " ha ganado el combate!";

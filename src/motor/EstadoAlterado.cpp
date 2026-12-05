@@ -37,7 +37,7 @@ int Quemadura::danioFinDeTurno(const Pokemon& p) const {
 
 bool Paralisis::puedeActuar(Pokemon& p, Aleatorio& azar, std::string& mensaje) {
     if (azar.unoEn(4)) {
-        mensaje = p.nombre() + " esta paralizado. ¡No se puede mover!";
+        mensaje = p.nombre() + " está paralizado. ¡No se puede mover!";
         return false;
     }
     return true;
@@ -54,7 +54,7 @@ bool Sueno::puedeActuar(Pokemon& p, Aleatorio&, std::string& mensaje) {
             mensaje = "¡" + p.nombre() + " se ha despertado!";
             return true; // se despierta y ataca en el mismo turno
         }
-        mensaje = p.nombre() + " esta profundamente dormido.";
+        mensaje = p.nombre() + " está profundamente dormido.";
         return false;
     }
     return true;
@@ -66,7 +66,7 @@ bool Congelacion::puedeActuar(Pokemon& p, Aleatorio& azar, std::string& mensaje)
         mensaje = "¡" + p.nombre() + " se ha descongelado!";
         return true;
     }
-    mensaje = p.nombre() + " esta congelado.";
+    mensaje = p.nombre() + " está congelado.";
     return false;
 }
 

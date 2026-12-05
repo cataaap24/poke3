@@ -6,23 +6,23 @@ namespace poke {
 
 // ---------------------------- Pocion ----------------------------
 std::string Pocion::descripcion() const {
-    return "Restaura " + std::to_string(curacion_) + " PS a un Pokemon.";
+    return "Restaura " + std::to_string(curacion_) + " PS a un Pokémon.";
 }
 
 bool Pocion::puedeUsarseEn(const Pokemon& p, std::string& motivo) const {
-    if (p.debilitado()) { motivo = p.nombre() + " esta debilitado. Usa Revivir."; return false; }
+    if (p.debilitado()) { motivo = p.nombre() + " está debilitado. Usa Revivir."; return false; }
     if (p.vida() == p.vidaMaxima()) { motivo = p.nombre() + " ya tiene la vida completa."; return false; }
     return true;
 }
 
 std::string Pocion::usar(Pokemon& p) const {
     int curado = p.curar(curacion_);
-    return "¡" + p.nombre() + " recupero " + std::to_string(curado) + " PS!";
+    return "¡" + p.nombre() + " recuperó " + std::to_string(curado) + " PS!";
 }
 
 // ---------------------------- Revivir ----------------------------
 bool Revivir::puedeUsarseEn(const Pokemon& p, std::string& motivo) const {
-    if (!p.debilitado()) { motivo = p.nombre() + " no esta debilitado."; return false; }
+    if (!p.debilitado()) { motivo = p.nombre() + " no está debilitado."; return false; }
     return true;
 }
 
@@ -33,8 +33,8 @@ std::string Revivir::usar(Pokemon& p) const {
 
 // --------------------------- CuraTotal ---------------------------
 bool CuraTotal::puedeUsarseEn(const Pokemon& p, std::string& motivo) const {
-    if (p.debilitado()) { motivo = p.nombre() + " esta debilitado."; return false; }
-    if (p.tipoEstado() == TipoEstado::Ninguno) { motivo = p.nombre() + " no tiene ningun problema de estado."; return false; }
+    if (p.debilitado()) { motivo = p.nombre() + " está debilitado."; return false; }
+    if (p.tipoEstado() == TipoEstado::Ninguno) { motivo = p.nombre() + " no tiene ningún problema de estado."; return false; }
     return true;
 }
 
@@ -46,8 +46,8 @@ std::string CuraTotal::usar(Pokemon& p) const {
 // ---------------------------- Mochila ----------------------------
 Mochila Mochila::inicial() {
     Mochila m;
-    m.agregar(std::make_unique<Pocion>("superpocion", "Superpocion", 60), 2);
-    m.agregar(std::make_unique<Pocion>("hiperpocion", "Hiperpocion", 120), 1);
+    m.agregar(std::make_unique<Pocion>("superpocion", "Superpoción", 60), 2);
+    m.agregar(std::make_unique<Pocion>("hiperpocion", "Hiperpoción", 120), 1);
     m.agregar(std::make_unique<Revivir>(), 1);
     m.agregar(std::make_unique<CuraTotal>(), 1);
     return m;

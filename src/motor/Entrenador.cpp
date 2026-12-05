@@ -8,7 +8,7 @@ Entrenador::Entrenador(std::string nombre, Equipo equipo, Mochila mochila)
     if (nombre_.empty() || nombre_.size() > 20) {
         throw ErrorDatosInvalidos("El nombre del entrenador debe tener entre 1 y 20 caracteres");
     }
-    if (equipo_.vacio()) throw ErrorDatosInvalidos(nombre_ + " no tiene ningun Pokemon");
+    if (equipo_.vacio()) throw ErrorDatosInvalidos(nombre_ + " no tiene ningún Pokémon");
 }
 
 EntrenadorCPU::EntrenadorCPU(std::string nombre, Equipo equipo, Mochila mochila, std::unique_ptr<EstrategiaIA> ia)

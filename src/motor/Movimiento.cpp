@@ -29,17 +29,17 @@ Movimiento::Movimiento(DatosMovimiento datos) : datos_(std::move(datos)), ppActu
     // invalido: si el objeto existe, sus datos tienen sentido.
     if (datos_.nombre.empty()) throw ErrorDatosInvalidos("Movimiento sin nombre");
     if (datos_.poder <= 0 || datos_.poder > 250)
-        throw ErrorDatosInvalidos("Poder invalido en " + datos_.nombre);
+        throw ErrorDatosInvalidos("Poder inválido en " + datos_.nombre);
     if (datos_.precision < 0 || datos_.precision > 100)
-        throw ErrorDatosInvalidos("Precision invalida en " + datos_.nombre);
+        throw ErrorDatosInvalidos("Precisión inválida en " + datos_.nombre);
     if (datos_.pp <= 0 || datos_.pp > 64)
-        throw ErrorDatosInvalidos("PP invalidos en " + datos_.nombre);
+        throw ErrorDatosInvalidos("PP inválidos en " + datos_.nombre);
     if (datos_.probEfecto < 0 || datos_.probEfecto > 100)
-        throw ErrorDatosInvalidos("Probabilidad de efecto invalida en " + datos_.nombre);
+        throw ErrorDatosInvalidos("Probabilidad de efecto inválida en " + datos_.nombre);
     if (datos_.drenaje < -100 || datos_.drenaje > 100)
-        throw ErrorDatosInvalidos("Drenaje invalido en " + datos_.nombre);
+        throw ErrorDatosInvalidos("Drenaje inválido en " + datos_.nombre);
     if (datos_.prioridad < -7 || datos_.prioridad > 5)
-        throw ErrorDatosInvalidos("Prioridad invalida en " + datos_.nombre);
+        throw ErrorDatosInvalidos("Prioridad inválida en " + datos_.nombre);
     ppActual_ = datos_.pp;
 }
 

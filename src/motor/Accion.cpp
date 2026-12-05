@@ -12,7 +12,7 @@ namespace {
 std::string mensajeEstado(TipoEstado e, const std::string& nombre) {
     switch (e) {
         case TipoEstado::Quemadura:   return "¡" + nombre + " se ha quemado!";
-        case TipoEstado::Paralisis:   return "¡" + nombre + " esta paralizado! Quiza no se pueda mover.";
+        case TipoEstado::Paralisis:   return "¡" + nombre + " está paralizado! Quizá no se pueda mover.";
         case TipoEstado::Veneno:      return "¡" + nombre + " ha sido envenenado!";
         case TipoEstado::Sueno:       return "¡" + nombre + " se ha dormido!";
         case TipoEstado::Congelacion: return "¡" + nombre + " ha sido congelado!";
@@ -23,7 +23,7 @@ std::string mensajeEstado(TipoEstado e, const std::string& nombre) {
 
 std::string textoEfectividad(double eff) {
     if (eff == 0.0) return "No afecta...";
-    if (eff > 1.0) return "¡Es super eficaz!";
+    if (eff > 1.0) return "¡Es súper eficaz!";
     if (eff < 1.0) return "No es muy eficaz...";
     return "";
 }
@@ -41,7 +41,7 @@ int AccionAtacar::prioridad(const Batalla& b, int lado) const {
 
 void AccionAtacar::validar(const Batalla& b, int lado) const {
     const Pokemon& p = b.entrenador(lado).equipo().activo();
-    if (p.debilitado()) throw ErrorAccionInvalida(p.nombre() + " esta debilitado");
+    if (p.debilitado()) throw ErrorAccionInvalida(p.nombre() + " está debilitado");
     if (p.sinPP()) return; // sin PP cualquier eleccion se convierte en Forcejeo
     if (indiceMovimiento_ < 0 || indiceMovimiento_ >= static_cast<int>(p.movimientos().size())) {
         throw ErrorAccionInvalida(p.nombre() + " no conoce ese movimiento");
@@ -101,14 +101,14 @@ void AccionAtacar::ejecutar(Batalla& b, int lado) {
     ataque.indice = b.entrenador(lado).equipo().indiceActivo();
     ataque.detalle = mov->nombre();
     ataque.tipoMovimiento = claveDeTipo(mov->tipo());
-    ataque.texto = "¡" + atacante.nombre() + " uso " + mov->nombre() + "!";
+    ataque.texto = "¡" + atacante.nombre() + " usó " + mov->nombre() + "!";
     b.emitir(ataque);
 
     if (defensor.debilitado()) {
         Evento e;
         e.tipo = TipoEvento::Fallo;
         e.lado = lado;
-        e.texto = "Pero no hay ningun objetivo...";
+        e.texto = "Pero no hay ningún objetivo...";
         b.emitir(e);
         return;
     }
@@ -118,7 +118,7 @@ void AccionAtacar::ejecutar(Batalla& b, int lado) {
         Evento e;
         e.tipo = TipoEvento::Fallo;
         e.lado = lado;
-        e.texto = "¡El ataque de " + atacante.nombre() + " fallo!";
+        e.texto = "¡El ataque de " + atacante.nombre() + " falló!";
         b.emitir(e);
         return;
     }
@@ -134,7 +134,7 @@ void AccionAtacar::ejecutar(Batalla& b, int lado) {
         return;
     }
     std::string texto;
-    if (r.critico) texto = "¡Un golpe critico! ";
+    if (r.critico) texto = "¡Un golpe crítico! ";
     texto += textoEfectividad(r.efectividad);
     if (texto.empty() || texto.back() == ' ') texto += defensor.nombre() + " recibe el golpe.";
     const int aplicado = b.infligirDanio(ladoRival, r.danio, texto, r.efectividad, r.critico);
@@ -143,7 +143,7 @@ void AccionAtacar::ejecutar(Batalla& b, int lado) {
     const int drenaje = mov->datos().drenaje;
     if (mov->esForcejeo()) {
         b.infligirDanio(lado, std::max(1, atacante.vidaMaxima() / 4),
-                        atacante.nombre() + " tambien se ha herido.");
+                        atacante.nombre() + " también se ha herido.");
     } else if (drenaje > 0 && !atacante.debilitado()) {
         const int curado = atacante.curar(std::max(1, aplicado * drenaje / 100));
         if (curado > 0) {
@@ -153,12 +153,12 @@ void AccionAtacar::ejecutar(Batalla& b, int lado) {
             e.indice = b.entrenador(lado).equipo().indiceActivo();
             e.vida = atacante.vida();
             e.vidaMax = atacante.vidaMaxima();
-            e.texto = "¡" + atacante.nombre() + " absorbio energia de " + defensor.nombre() + "!";
+            e.texto = "¡" + atacante.nombre() + " absorbió energía de " + defensor.nombre() + "!";
             b.emitir(e);
         }
     } else if (drenaje < 0 && !atacante.debilitado()) {
         b.infligirDanio(lado, std::max(1, aplicado * -drenaje / 100),
-                        atacante.nombre() + " sufre el dano del retroceso.");
+                        atacante.nombre() + " sufre el daño del retroceso.");
     }
 
     // 6. Efecto secundario (10% de quemar con Lanzallamas, etc.)
@@ -182,8 +182,8 @@ void AccionAtacar::ejecutar(Batalla& b, int lado) {
 void AccionCambiar::validar(const Batalla& b, int lado) const {
     const Equipo& eq = b.entrenador(lado).equipo();
     const Pokemon& destino = eq.en(indicePokemon_); // lanza si el indice no existe
-    if (indicePokemon_ == eq.indiceActivo()) throw ErrorAccionInvalida(destino.nombre() + " ya esta en combate");
-    if (destino.debilitado()) throw ErrorAccionInvalida(destino.nombre() + " esta debilitado y no puede luchar");
+    if (indicePokemon_ == eq.indiceActivo()) throw ErrorAccionInvalida(destino.nombre() + " ya está en combate");
+    if (destino.debilitado()) throw ErrorAccionInvalida(destino.nombre() + " está debilitado y no puede luchar");
 }
 
 void AccionCambiar::ejecutar(Batalla& b, int lado) {
@@ -224,7 +224,7 @@ void AccionUsarObjeto::ejecutar(Batalla& b, int lado) {
     uso.lado = lado;
     uso.indice = indicePokemon_;
     uso.detalle = claveObjeto_;
-    uso.texto = ent.nombre() + " uso " + obj.nombre() + " en " + p.nombre() + ".";
+    uso.texto = ent.nombre() + " usó " + obj.nombre() + " en " + p.nombre() + ".";
     b.emitir(uso);
 
     const TipoEstado estadoAntes = p.tipoEstado();

@@ -50,7 +50,7 @@ class Revivir : public Objeto {
 public:
     std::string clave() const override { return "revivir"; }
     std::string nombre() const override { return "Revivir"; }
-    std::string descripcion() const override { return "Reanima a un Pokemon debilitado con la mitad de sus PS."; }
+    std::string descripcion() const override { return "Reanima a un Pokémon debilitado con la mitad de sus PS."; }
     bool puedeUsarseEn(const Pokemon& p, std::string& motivo) const override;
     std::string usar(Pokemon& p) const override;
 };
@@ -59,7 +59,7 @@ class CuraTotal : public Objeto {
 public:
     std::string clave() const override { return "cura_total"; }
     std::string nombre() const override { return "Cura Total"; }
-    std::string descripcion() const override { return "Cura quemaduras, paralisis, veneno, sueno y congelacion."; }
+    std::string descripcion() const override { return "Cura quemaduras, parálisis, veneno, sueño y congelación."; }
     bool puedeUsarseEn(const Pokemon& p, std::string& motivo) const override;
     std::string usar(Pokemon& p) const override;
 };

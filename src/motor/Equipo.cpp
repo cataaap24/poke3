@@ -6,16 +6,16 @@
 namespace poke {
 
 void Equipo::agregar(std::unique_ptr<Pokemon> p) {
-    if (!p) throw ErrorDatosInvalidos("No se puede agregar un Pokemon vacio");
+    if (!p) throw ErrorDatosInvalidos("No se puede agregar un Pokémon vacío");
     if (tamano() >= MAX_POKEMON) {
-        throw ErrorAccionInvalida("El equipo ya tiene " + std::to_string(MAX_POKEMON) + " Pokemon");
+        throw ErrorAccionInvalida("El equipo ya tiene " + std::to_string(MAX_POKEMON) + " Pokémon");
     }
     miembros_.push_back(std::move(p));
 }
 
 Pokemon& Equipo::en(int indice) {
     if (indice < 0 || indice >= tamano()) {
-        throw ErrorAccionInvalida("No hay un Pokemon en la posicion " + std::to_string(indice + 1));
+        throw ErrorAccionInvalida("No hay un Pokémon en la posición " + std::to_string(indice + 1));
     }
     return *miembros_[indice];
 }
@@ -32,8 +32,8 @@ bool Equipo::puedeEntrar(int indice) const {
 
 void Equipo::cambiarActivo(int indice) {
     const Pokemon& p = en(indice); // valida el rango
-    if (indice == activo_ && !p.debilitado()) throw ErrorAccionInvalida(p.nombre() + " ya esta en combate");
-    if (p.debilitado()) throw ErrorAccionInvalida(p.nombre() + " esta debilitado y no puede luchar");
+    if (indice == activo_ && !p.debilitado()) throw ErrorAccionInvalida(p.nombre() + " ya está en combate");
+    if (p.debilitado()) throw ErrorAccionInvalida(p.nombre() + " está debilitado y no puede luchar");
     activo_ = indice;
 }
 
