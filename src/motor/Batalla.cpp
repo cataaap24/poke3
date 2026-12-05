@@ -121,7 +121,7 @@ void Batalla::entrarPokemon(int lado, int indice) {
     const Pokemon& p = ent.equipo().activo();
     Evento e;
     e.tipo = TipoEvento::Cambio;
-    e.texto = ent.nombre() + " envia a " + p.nombre() + ".";
+    e.texto = ent.nombre() + " envía a " + p.nombre() + ".";
     e.lado = lado;
     e.indice = indice;
     e.vida = p.vida();
