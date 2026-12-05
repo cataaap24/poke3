@@ -93,7 +93,7 @@ void Servidor::configurarRutas() {
     http_->set_payload_max_length(1024 * 1024); // 1 MB: un equipo de 6 ocupa unos pocos KB
 
     if (!http_->set_mount_point("/", rutaWeb_.string())) {
-        std::cerr << "Aviso: no se encontró la carpeta web en " << rutaWeb_.string() << "\n";
+        std::cerr << "Aviso: no se encontro la carpeta web en " << rutaWeb_.string() << "\n";
     }
     // Sin cache: si editas el HTML o el JS, al recargar ves el cambio.
     http_->set_file_request_handler([](const httplib::Request&, httplib::Response& res) {

@@ -5,6 +5,12 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+if(MINGW)
+    # Incluye las bibliotecas de C++ dentro de cada .exe para que funcione
+    # con doble clic, sin buscar DLLs de MinGW.
+    add_link_options(-static)
+endif()
+
 if(MSVC)
     add_compile_options(/W4 /utf-8)
 else()
@@ -52,11 +58,6 @@ if(WIN32)
     # httplib necesita Windows 10 o superior y la biblioteca de sockets.
     target_compile_definitions(poke3 PRIVATE _WIN32_WINNT=0x0A00)
     target_link_libraries(poke3 PRIVATE ws2_32)
-    if(MINGW)
-        # Incluye las bibliotecas de C++ dentro del .exe para que funcione
-        # con doble clic, sin buscar DLLs de MinGW.
-        target_link_options(poke3 PRIVATE -static)
-    endif()
 endif()
 
 # ---------------------------------------------------------------------------

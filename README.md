@@ -1,0 +1,110 @@
+# Poke3
+
+Juego de batallas Pokémon por turnos. La lógica está hecha en **C++17 con programación orientada a objetos** y la interfaz es una página web que se abre en el navegador. Los Pokémon, sus estadísticas, movimientos y sprites vienen de la [PokeAPI](https://pokeapi.co).
+
+- Contra la CPU (fácil, normal o difícil) o dos jugadores en el mismo computador.
+- Equipos de 1 a 6 Pokémon reales (los 1025), con sus movimientos en español.
+- Tabla de tipos completa, STAB, golpes críticos, precisión, prioridad y velocidad.
+- Estados alterados: quemadura, parálisis, veneno, sueño y congelación.
+- Mochila con Superpoción, Hiperpoción, Revivir y Cura Total.
+- Cambio de Pokémon, Forcejeo sin PP, rendición e historial de partidas.
+
+El proyecto empezó como un juego de consola. Esa versión, con sus errores corregidos, sigue en `version-consola/`.
+
+## Cómo jugar (CLion en Windows)
+
+1. Abre la carpeta del proyecto en CLion (**File > Open** y escoge la carpeta `poke3`).
+2. CLion detecta el `CMakeLists.txt` solo. Si pregunta por el toolchain, usa el **MinGW** que trae CLion.
+3. Arriba a la derecha, en la lista de configuraciones, escoge **poke3** y dale a **Run** (el triángulo verde).
+4. Se abre el navegador en `http://localhost:8080`. Si no se abre solo, copia esa dirección.
+5. Para apagar el juego, detén el programa en CLion (cuadrado rojo).
+
+Necesitas internet mientras juegas: la página descarga los Pokémon de la PokeAPI. Lo que ya descargaste queda guardado en el navegador y la segunda vez carga más rápido.
+
+Opciones del ejecutable (en CLion: **Edit Configurations > Program arguments**):
+
+| Opción | Para qué sirve |
+| --- | --- |
+| `--puerto 9000` | Empezar en otro puerto. Si está ocupado, el juego prueba con los 9 siguientes (igual que con el 8080) |
+| `--sin-navegador` | No abrir el navegador automáticamente |
+
+### Sin CLion (terminal)
+
+```bash
+cmake -S . -B build
+cmake --build build
+./build/poke3            # en Windows: build\poke3.exe
+```
+
+### Pruebas del motor
+
+Escoge la configuración **pruebas_motor** y dale a Run, o en la terminal:
+
+```bash
+./build/pruebas_motor
+```
+
+Debe terminar con `902 comprobaciones correctas, 0 fallidas`. Simulan cientos de batallas completas contra las tres dificultades y revisan la tabla de tipos, las estadísticas, el daño, los objetos y las reglas.
+
+## Cómo está organizado
+
+```
+poke3/
+  src/motor/        La lógica del juego. No sabe nada de pantallas ni de internet.
+  src/servidor/     Servidor HTTP local: recibe las jugadas del navegador y le responde.
+  web/              La interfaz (HTML, CSS y JavaScript sin frameworks).
+  pruebas/          Pruebas del motor.
+  version-consola/  El juego original de consola, corregido.
+  externo/          cpp-httplib y nlohmann/json (bibliotecas de un solo archivo, licencia MIT).
+```
+
+El navegador busca los Pokémon en la PokeAPI y se los manda al servidor. El servidor arma los objetos del motor (`Pokemon`, `Equipo`, `Entrenador`, `Batalla`) y desde ahí **todas las reglas las decide C++**: quién ataca primero, cuánto daño hace, si falla, si quema, qué hace la CPU. La página solo muestra los eventos que devuelve el servidor.
+
+¿Por qué la PokeAPI se llama desde el navegador y no desde C++? Porque la PokeAPI usa HTTPS, y en C++ con MinGW eso exige compilar e instalar OpenSSL en Windows. Desde el navegador funciona sin instalar nada.
+
+## Dónde está cada concepto de POO
+
+| Concepto | Dónde verlo |
+| --- | --- |
+| **Encapsulamiento** | `Pokemon`: la vida, el estado y los PP son privados. Solo cambian con `recibirDanio()`, `curar()` y `revivir()`, que no dejan vidas negativas ni curar por encima del máximo. `Movimiento` protege los PP igual. |
+| **Abstracción** (clases abstractas) | `EstadoAlterado`, `Objeto`, `Accion`, `Entrenador` y `EstrategiaIA` tienen métodos virtuales puros: no se pueden crear "en genérico", solo sus clases hijas. |
+| **Herencia** | `Quemadura`, `Paralisis`, `Veneno`, `Sueno` y `Congelacion` heredan de `EstadoAlterado`. `Pocion`, `Revivir` y `CuraTotal` de `Objeto`. `EntrenadorHumano` y `EntrenadorCPU` de `Entrenador`. `IAFacil`, `IANormal` e `IADificil` de `EstrategiaIA`. Las excepciones forman su propia jerarquía. |
+| **Polimorfismo** | La batalla llama `estado->puedeActuar()`, `estado->danioFinDeTurno()`, `objeto->usar()`, `accion->ejecutar()` o `entrenador->decidirAccion()` sin saber cuál clase concreta tiene. Cada una responde a su manera. |
+| **Composición** | `Batalla` tiene dos `Entrenador`; cada `Entrenador` tiene un `Equipo` y una `Mochila`; cada `Pokemon` tiene sus `Movimiento` y su `EstadoAlterado`. `EntrenadorCPU` *tiene una* `EstrategiaIA` en vez de heredar de ella. |
+| **Excepciones propias** | `Excepciones.h`: `ErrorJuego` y sus hijas (`ErrorDatosInvalidos`, `ErrorAccionInvalida`, `ErrorEstadoBatalla`, `ErrorNoEncontrado`). Cada una sabe su código HTTP, así que el servidor las atrapa todas con un solo `catch`. |
+| **friend** | `Batalla` declara amigas a las tres acciones: son las únicas que pueden modificarla por dentro. La IA solo recibe `const Batalla&` y no puede tocar nada. `Pokemon` usa `friend` para sobrecargar `operator<<`. |
+| **Sobrecarga** | `operator<<` para imprimir un `Pokemon`; `efectividad()` acepta un tipo o una lista de tipos. |
+| **Memoria con punteros inteligentes** | `std::unique_ptr` en todo el motor: no hay ni un `delete` manual. Las clases que no tiene sentido copiar (`Pokemon`, `Batalla`) prohíben la copia con `= delete`. |
+| **Patrones de diseño** | Estado (`EstadoAlterado`), Estrategia (`EstrategiaIA`), Comando (`Accion`) y Fábrica (`EstadoAlterado::crear`, `EstrategiaIA::crear`). |
+
+En la versión original cada tipo era una subclase (`PokemonFuego`, `PokemonAgua`). Con 18 tipos y Pokémon de dos tipos a la vez harían falta cientos de clases, y el tipo no cambia el comportamiento, solo un número en una tabla. Por eso ahora el tipo es un dato y la herencia se usa donde sí hay comportamiento distinto.
+
+## Reglas del combate
+
+- Todos los Pokémon pelean a **nivel 50** con estadísticas calculadas con la fórmula oficial (IV 31, EV 0), para que la pelea sea pareja.
+- Daño: `((2 × Nivel / 5 + 2) × Poder × Ataque / Defensa) / 50 + 2`, multiplicado por un factor aleatorio (0,85 a 1), STAB (×1,5), efectividad de tipos, crítico (×1,5) y quemadura (×0,5 en ataques físicos).
+- Orden del turno: cambiar de Pokémon y usar objetos van primero; luego los movimientos con prioridad (como Ataque Rápido); a igual prioridad, el más veloz. La parálisis reduce la velocidad a la mitad.
+- Se excluyen los movimientos con reglas que el motor no simula todavía (Hiperrayo, Rayo Solar, Explosión, Enfado, Golpe Bajo y similares), porque sin esas reglas quedarían demasiado fuertes.
+
+## API del servidor
+
+Todas las respuestas son JSON. Los errores vienen como `{"error": "mensaje", "categoria": "..."}`.
+
+| Método y ruta | Cuerpo | Respuesta |
+| --- | --- | --- |
+| `GET /api/salud` | | `{ok, juego, version}` |
+| `POST /api/batallas` | `{modo: "cpu" o "local", dificultad, jugadores: [{nombre, equipo: [...]}, {...}]}` | `201 {estado, eventos}` |
+| `GET /api/batallas/{id}` | | `{estado}` |
+| `POST /api/batallas/{id}/accion` | `{lado, tipo: "atacar", movimiento}`, `{lado, tipo: "cambiar", pokemon}`, `{lado, tipo: "objeto", objeto, pokemon}` o `{lado, tipo: "rendirse"}` | `{estado, eventos}` |
+| `POST /api/batallas/{id}/reemplazo` | `{lado, pokemon}` | `{estado, eventos}` |
+| `GET /api/historial` | | `{partidas, jugadores}` |
+
+El servidor solo escucha en `127.0.0.1`, así que nadie de tu red puede conectarse. El historial se guarda en `partidas.json`, en la carpeta del proyecto.
+
+## Créditos
+
+- Datos y sprites: [PokeAPI](https://pokeapi.co) y su repositorio de sprites.
+- [cpp-httplib](https://github.com/yhirose/cpp-httplib) y [nlohmann/json](https://github.com/nlohmann/json), licencia MIT.
+- Tipografías Bricolage Grotesque y Atkinson Hyperlegible (Google Fonts, licencia OFL).
+
+Pokémon y sus nombres son marcas de Nintendo, Game Freak y The Pokémon Company. Este es un proyecto personal sin fines comerciales.
