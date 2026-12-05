@@ -1,64 +1,110 @@
 #include <iostream>
-#include "vector"
+#include <vector>
+#include <string>
+#include <memory>
+#include <limits>
+#include <random>
 #include <exception>
+#include <cstdlib>
 using namespace std;
 
+// ------------------------------------------------------------------
+// Utilidades de entrada
+// ------------------------------------------------------------------
+// Lee un entero entre min y max. Si el usuario escribe letras, cin entra en
+// estado de error y todas las lecturas siguientes fallan (por eso antes el
+// programa quedaba en un ciclo infinito). Aqui se limpia el error y se
+// descarta la linea completa antes de volver a preguntar.
+int leerEntero(const string& mensaje, int minimo, int maximo) {
+    int valor;
+    while (true) {
+        cout << mensaje;
+        if (cin >> valor && valor >= minimo && valor <= maximo) {
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return valor;
+        }
+        if (cin.eof()) {          // se cerro la entrada (Ctrl+Z / Ctrl+D): no hay nada mas que leer
+            cout << "\nEntrada terminada." << endl;
+            exit(0);
+        }
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        cout << "Valor invalido. Debe ser un numero entre " << minimo << " y " << maximo << "." << endl;
+    }
+}
+
+// Lee una linea completa (permite espacios) y no acepta texto vacio.
+string leerTexto(const string& mensaje) {
+    string texto;
+    while (true) {
+        cout << mensaje;
+        if (!getline(cin, texto)) {
+            cout << "\nEntrada terminada." << endl;
+            exit(0);
+        }
+        if (!texto.empty()) return texto;
+        cout << "No puede estar vacio." << endl;
+    }
+}
+
+// Generador aleatorio compartido (se crea una sola vez).
+mt19937& generador() {
+    static mt19937 gen(random_device{}());
+    return gen;
+}
+
+// ------------------------------------------------------------------
+// Historial
+// ------------------------------------------------------------------
 class Historial {
 private:
-    string acciones[100]; // Arreglo para almacenar hasta 100 acciones
-    int contador; // Controla el número de acciones registradas
+    vector<string> acciones; // vector en vez de arreglo fijo: no se pierden acciones despues de 100
 
 public:
-    Historial() : contador(0) {} // Inicializamos el contador a 0
+    void agregarAccion(const string& accion) { acciones.push_back(accion); }
 
-    void agregarAccion(const string& accion) {
-        if (contador < 100) {
-            acciones[contador] = accion;
-            contador++; // Incrementamos el contador para la siguiente acción
+    bool vacio() const { return acciones.empty(); }
+
+    void mostrarHistorial(const string& titulo) const {
+        cout << "\n----------- " << titulo << " -------------\n";
+        if (acciones.empty()) {
+            cout << "(sin acciones registradas)" << endl;
+            return;
         }
-    }
-
-    void mostrarHistorial() const {
-        cout << "\n-----------Historial de Acciones:-------------\n";
-        for (int i = 0; i < contador; ++i) {
-            cout <<i+1 <<". "<< acciones[i] << endl;
+        for (size_t i = 0; i < acciones.size(); ++i) {
+            cout << i + 1 << ". " << acciones[i] << endl;
         }
     }
 };
 
-// Clase de excepción personalizada
+// ------------------------------------------------------------------
+// Excepcion personalizada
+// ------------------------------------------------------------------
+// Antes habia dos clases identicas (Epersonalizado y Epersonalizado2) y
+// what() imprimia en pantalla. what() solo debe devolver el mensaje: quien
+// atrapa la excepcion decide si lo muestra y como.
 class Epersonalizado : public exception {
 private:
-    const char* msg;
-    const char* causa;
-    const int num;
+    string msg;
+    int gravedad;
+    string causa;
 
 public:
-    Epersonalizado(const char* mensaje, int number, const char* cau) : msg(mensaje), num(number), causa(cau) {}
+    Epersonalizado(string mensaje, int nivelGravedad, string cau)
+        : msg(std::move(mensaje)), gravedad(nivelGravedad), causa(std::move(cau)) {}
 
-    const char* what() const noexcept override {
-        cerr << "Nivel de gravedad: " << num << endl;
-        cerr << "Causa: " << causa << endl;
-        return msg;
-    }
-};
-class Epersonalizado2 : public exception {
-private:
-    const char* msg;
-    const char* causa;
-    const int num;
-
-public:
-    Epersonalizado2(const char* mensaje, int number, const char* cau) : msg(mensaje), num(number), causa(cau) {}
-
-    const char* what() const noexcept override {
-        cerr << "Nivel de gravedad: " << num << endl;
-        cerr << "Causa: " << causa << endl;
-        return msg;
-    }
+    const char* what() const noexcept override { return msg.c_str(); }
+    int getGravedad() const { return gravedad; }
+    const string& getCausa() const { return causa; }
 };
 
-void evolucion() {
+void mostrarError(const Epersonalizado& e) {
+    cout << e.what() << endl;
+    cout << "Nivel de gravedad: " << e.getGravedad() << endl;
+    cout << "Causa: " << e.getCausa() << endl;
+}
+
+void animacionEvolucion() {
     cout << " (o_o)\n";
     cout << " /|\\\n";
     cout << " / \\\n";
@@ -69,124 +115,115 @@ void evolucion() {
     cout << " /|\\\n";
     cout << " / \\\n";
 }
+
+// ------------------------------------------------------------------
+// Pokemon (clase abstracta)
+// ------------------------------------------------------------------
 class Pokemon {
 protected:
+    // El orden de declaracion es el orden real de inicializacion en C++,
+    // por eso la lista del constructor sigue este mismo orden (-Wreorder).
     string nombre, color;
     int nivelVida, vidaMaxima;
-    int contadorRondas = 0, contadorCurar = 0, contadorCurar2 = 0;
     int potenciaAtaque;
+    int contadorCurar = 0;
 
 public:
-     Pokemon(string nom, string col, int vida, int ataque):nombre(nom), color(col), nivelVida(vida), vidaMaxima(vida), potenciaAtaque(ataque) {}
+    static const int MAX_CURACIONES = 3;
 
-    Pokemon(string nom, string col, int ataque, int vida, int rondas, int curar, int curar2): nombre(nom), color(col),
-    potenciaAtaque(ataque), nivelVida(vida), vidaMaxima(vida),contadorRondas(rondas), contadorCurar(curar), contadorCurar2(curar2) {}//se iguala vidaMaxima a lo que tiene vida
+    Pokemon(string nom, string col, int vida, int ataque)
+        : nombre(std::move(nom)), color(std::move(col)), nivelVida(vida), vidaMaxima(vida), potenciaAtaque(ataque) {}
     virtual ~Pokemon() = default;
+
+    // Golpe Karate: dano fijo.
+    int ataque1() const { return static_cast<int>(0.12 * potenciaAtaque); }
+
+    // Mordisco: un poco mas debil pero con 25% de probabilidad de critico (dano doble).
+    // Antes era identico a ataque1, asi que no habia razon para escoger uno u otro.
+    int ataque2(bool& critico) const {
+        uniform_int_distribution<int> dado(1, 4);
+        critico = (dado(generador()) == 1);
+        int danio = static_cast<int>(0.10 * potenciaAtaque);
+        return critico ? danio * 2 : danio;
+    }
+
+    virtual int usarAtaqueEspecial() = 0;
+    virtual void detallesEspecificos() const = 0;
+
     string getNombre() const { return nombre; }
     string getColor() const { return color; }
-    int ataque1() const {
-        return 0.12 * potenciaAtaque;
-    }
-    int ataque2() const {
-        return 0.12 * potenciaAtaque;
-    }
-    virtual int usarAtaqueEspecial()=0;
-    virtual void detallesEspecificos() const = 0;
-    void setcontadorsanar1(int contador){contadorCurar = contador;}
-    void setcontadorsanar2(int contador2){contadorCurar2=contador2;}
-    void setcontadorrondas(int contadorr){contadorRondas=contadorr;}
     int getPotenciaAtaque() const { return potenciaAtaque; }
-    void setNombre(string _nombre) { nombre = _nombre; }
-    void setColor(string _color) { color = _color; }
-    void setPotenciaAtaque(int ataque) { potenciaAtaque = ataque; }
-    void setNivelVida(int vida) { nivelVida = vida; }//setters
     int getNivelVida() const { return nivelVida; }
-    void saludar();
-    void sanar();
-    void sanar2();
-    void evolucionar();
-    bool aumentarRondas();
+    int getVidaMaxima() const { return vidaMaxima; }
     int getContadorCurar() const { return contadorCurar; }
-    int getContadorCurar2() const { return contadorCurar2;}//getters
-    void mostrar()const {
-        cout<< "Nombre: " << nombre << ", Color: " << color <<" Potencia de ataque: "
-               << potenciaAtaque << ", Nivel de vida: " << nivelVida;
+    bool estaDerrotado() const { return nivelVida <= 0; }
+
+    void setNombre(string _nombre) { nombre = std::move(_nombre); }
+    void setColor(string _color) { color = std::move(_color); }
+
+    // La vida nunca queda negativa: asi los mensajes no muestran "Vida: -12".
+    void recibirDanio(int danio) {
+        nivelVida -= danio;
+        if (nivelVida < 0) nivelVida = 0;
     }
-    void restablecerVida() {
-        nivelVida=vidaMaxima;//cuando acaba l ronda, se reinicia la vida (ya que como alguno érdio, la vida es menor a 0)
+
+    void saludar() const {
+        cout << "Hola, mi nombre es " << nombre << " y es un placer luchar en esta batalla. " << endl;
+    }
+
+    // Antes habia sanar() y sanar2() con dos contadores distintos. Como cada
+    // objeto Pokemon ya tiene su propio contador, basta con uno solo.
+    // Ademas el tope ahora es la vida maxima del Pokemon y no 100 fijo.
+    bool sanar() {
+        if (contadorCurar >= MAX_CURACIONES) {
+            cout << "Ya has utilizado todas tus curaciones disponibles" << endl;
+            return false;
+        }
+        nivelVida += 20;
+        if (nivelVida > vidaMaxima) nivelVida = vidaMaxima;
+        contadorCurar++;
+        cout << "Tu Pokemon se ha sanado, ahora su nivel de vida es de " << nivelVida << endl;
+        cout << "Tienes " << MAX_CURACIONES - contadorCurar << " oportunidad(es) disponible(s) para curarte" << endl;
+        return true;
+    }
+
+    // Evolucionar ahora si mejora al Pokemon (+20% ataque, +15 vida maxima)
+    // y permite nombres con espacios.
+    void evolucionar() {
+        cout << "Tu Pokemon " << nombre << " esta evolucionando..." << endl;
+        setNombre(leerTexto("Ingresa el nuevo nombre: "));
+        setColor(leerTexto("Ingresa el nuevo color: "));
+        potenciaAtaque = static_cast<int>(potenciaAtaque * 1.2);
+        vidaMaxima += 15;
+        nivelVida += 15;
+        animacionEvolucion();
+        cout << "Tu Pokemon ha evolucionado! Ataque: " << potenciaAtaque << ", Vida maxima: " << vidaMaxima << endl;
+    }
+
+    // Al terminar una batalla el Pokemon vuelve a estar listo para la siguiente.
+    void restablecer() {
+        nivelVida = vidaMaxima;
+        contadorCurar = 0;
+    }
+
+    void mostrar() const {
+        cout << "Nombre: " << nombre << ", Color: " << color << ", Potencia de ataque: "
+             << potenciaAtaque << ", Vida: " << nivelVida << "/" << vidaMaxima;
     }
 };
-void Pokemon::saludar() {
-    cout << "Hola, mi nombre es " << nombre << " y es un placer luchar en esta batalla. " << endl;
-}
 
-void Pokemon::sanar() {
-    if (contadorCurar < 3) {
-        nivelVida += 20;
-        if (nivelVida > 100) {
-            nivelVida = 100;
-        }
-        cout << "Tu Pokemon se ha sanado, ahora su nivel de vida es de " << nivelVida;
-        contadorCurar++;
-        cout << endl;
-        cout << "Tienes " << 3 - contadorCurar << " oportunidad(es) disponible(s) para curarte" << endl;
-    } else {
-        cout << "Ya has utilizado todas tus curaciones disponibles" << endl;
-    }
-}
-void Pokemon::sanar2() {
-    if (contadorCurar2 < 3) {
-        nivelVida += 20;
-        if (nivelVida > 100) {
-            nivelVida = 100;
-        }
-        cout << "Tu Pokemon se ha sanado, ahora su nivel de vida es de " << nivelVida;
-        contadorCurar2++;
-        cout << endl;
-        cout << "Tienes " << 3 - contadorCurar2 << " oportunidad(es) disponible(s) para curarte" << endl;
-    } else {
-        cout << "Ya has utilizado todas tus curaciones disponibles" << endl;
-    }
-}
-
-void Pokemon::evolucionar() {
-    string nunombre, nucolor;
-    cout << "Tu Pokemon esta evolucionando...\n Ingresa el nuevo nombre: ";
-    cin >> nunombre;
-    setNombre(nunombre);
-    cin.ignore();
-    cout << "Ingresa el nuevo color: ";
-    cin >> nucolor;
-    setColor(nucolor);
-    evolucion();
-    cout << "Tu Pokemon ha evolucionado" << endl;
-}
-
-bool Pokemon::aumentarRondas() {
-    contadorRondas++;
-    cout << endl;
-    cout << " La ronda ha finalizado" << endl;
-    cout << "\t .........................." << endl;
-    cout << endl;
-    if (contadorRondas == 4) {
-        contadorRondas = 0;
-        return true;
-    }//cada 4 rondas de una batalla, el poke evoluciona
-    return false;
-}
 class PokemonAgua : public Pokemon {
 private:
     int tiempoBajoAgua;
 
 public:
-    PokemonAgua(string nom,string col, int vida, int ataque, int tiempoAgua): Pokemon(nom, col, vida, ataque), tiempoBajoAgua(tiempoAgua) {}
+    PokemonAgua(string nom, string col, int vida, int ataque, int tiempoAgua)
+        : Pokemon(std::move(nom), std::move(col), vida, ataque), tiempoBajoAgua(tiempoAgua) {}
 
     int usarAtaqueEspecial() override {
-
-            cout<<nombre<<" ataca con agua!"<<endl;
-            return 0.2 * potenciaAtaque;
-
-        }
+        cout << nombre << " ataca con agua!" << endl;
+        return static_cast<int>(0.20 * potenciaAtaque);
+    }
 
     void detallesEspecificos() const override {
         mostrar();
@@ -199,33 +236,32 @@ private:
     int temperaturaMaxima;
 
 public:
-    PokemonFuego(string nom, string col, int vida, int ataque, int tempMax): Pokemon(nom, col, vida, ataque), temperaturaMaxima(tempMax) {}
+    PokemonFuego(string nom, string col, int vida, int ataque, int tempMax)
+        : Pokemon(std::move(nom), std::move(col), vida, ataque), temperaturaMaxima(tempMax) {}
 
     int usarAtaqueEspecial() override {
-
-            cout<<nombre<<" ataca con fuego!"<<endl;
-            return 0.21 * potenciaAtaque;
-
-        }
+        cout << nombre << " ataca con fuego!" << endl;
+        return static_cast<int>(0.21 * potenciaAtaque);
+    }
 
     void detallesEspecificos() const override {
         mostrar();
         cout << ", Tipo: Fuego, Temperatura maxima: " << temperaturaMaxima << endl;
     }
 };
+
 class PokemonTierra : public Pokemon {
 private:
     int resistenciaViento;
 
 public:
-    PokemonTierra(string nom, string col, int vida, int ataque, int res): Pokemon(nom, col, vida, ataque), resistenciaViento(res) {}
+    PokemonTierra(string nom, string col, int vida, int ataque, int res)
+        : Pokemon(std::move(nom), std::move(col), vida, ataque), resistenciaViento(res) {}
 
     int usarAtaqueEspecial() override {
-
-            cout<<nombre<<" ataca con tierra!"<<endl;
-            return 0.22 * potenciaAtaque;
-
-        }
+        cout << nombre << " ataca con tierra!" << endl;
+        return static_cast<int>(0.22 * potenciaAtaque);
+    }
 
     void detallesEspecificos() const override {
         mostrar();
@@ -233,476 +269,265 @@ public:
     }
 };
 
+// ------------------------------------------------------------------
+// Entrenador
+// ------------------------------------------------------------------
 class Entrenador {
 private:
     string nombre;
-    vector<Pokemon*> equipo;
+    // unique_ptr: el Entrenador es dueno de sus Pokemon y los libera solo.
+    // Con punteros crudos, copiar un Entrenador hacia que dos objetos
+    // borraran los mismos Pokemon (doble delete).
+    vector<unique_ptr<Pokemon>> equipo;
     Historial historial;
 
 public:
-    Entrenador(string nom) : nombre(nom) {}
-    Entrenador() : nombre("Ash") {}
+    static const int MAX_EQUIPO = 3;
+
+    explicit Entrenador(string nom = "Ash") : nombre(std::move(nom)) {}
+    Entrenador(const Entrenador&) = delete;            // no tiene sentido copiar un entrenador
+    Entrenador& operator=(const Entrenador&) = delete;
+
     string getNombre() const { return nombre; }
+    void setNombre(string _nombre) { nombre = std::move(_nombre); }
+    int getNumPoke() const { return static_cast<int>(equipo.size()); }
+
     void agregarPokemon() {
-        try {
-            if (equipo.size() < 3) {
-                string nombre, tipo, color;
-                int vida, ataque;
-                int especifico;
-                cout << "Ingresa el nombre del Pokemon: ";
-                getline(cin, nombre);
-                cout << "Ingresa el color de tu Pokemon: ";
-                getline(cin, color);
-                cout << "Ingresa la potencia de ataque (200-300): ";
-                cin >> ataque;
-                cin.ignore();
-                while (ataque < 200 || ataque > 300) {
-                    cout << "Potencia de ataque fuera de rango. Introduce un valor entre 200 y 300: ";
-                    cin >> ataque;
-                    cin.ignore();
-                }
-                cout << "Ingresa el nivel de vida (70-100): ";
-                cin >> vida;
-                cin.ignore();
-                while (vida < 70 || vida > 100) {
-                    cout << "Nivel de vida fuera de rango. Introduce un valor entre 70 y 100: ";
-                    cin >> vida;
-                    cin.ignore();
-                }
-                cout << "Selecciona el tipo del Pokemon:\n1. Fuego\n2. Agua\n3. Tierra\nOpcion: ";
-                int tipoOpc;
-                cin >> tipoOpc;
-                cin.ignore();
-                Pokemon* p = nullptr; //se crea puntero para acceder al polimorfismo y herenicia, se iguala a nullptr porque debe apuntar a algo(vacio)
-                switch (tipoOpc) {
-                    case 1:
-                        cout<<"Ingresa la temperatura maxima (200-300): ";
-                    cin>>especifico;
-                    while (especifico < 200 || especifico > 300) {
-                        cout << "Temperatura maxima fuera de rango. Introduce un valor entre 200 y 300: ";
-                        cin >> especifico;
-                    }
-                    p = new PokemonFuego(nombre, color, vida, ataque, especifico);
-                    break;
-                    case 2:
-                        cout<<"Ingresa el tiempo bajo el agua (200-300): ";
-                    cin>>especifico;
-                    while (especifico < 200 || especifico > 300) {
-                        cout << "Tiempo bajo el agua fuera de rango. Introduce un valor entre 200 y 300: ";
-                        cin >> especifico;
-                    }
-                    p = new PokemonAgua(nombre,color, vida, ataque, especifico);
-                    break;
-                    case 3:
-                        cout<<"Ingresa la resistencia al viento (200-300): ";
-                    cin>>especifico;
-                    while (especifico < 200 || especifico > 300) {
-                        cout << "Temperatura maxima fuera de rango. Introduce un valor entre 200 y 300: ";
-                        cin >> especifico;
-                    }
-                    p = new PokemonTierra(nombre, color, vida ,ataque, especifico);
-                    break;
-                    default:
-                        cout << "Opcion no valida. Asignando tipo Fuego." << endl;
-                    p = new PokemonFuego(nombre,color, vida, ataque, 200);
-                    break;
-                }
-                equipo.push_back(p);
-                historial.agregarAccion("Pokemon " + p->getNombre() + " agregado al equipo.");
-                cout << p->getNombre() << " ha sido agregado a tu equipo." << endl;
-            } else {
-                throw Epersonalizado("Error: no se pueden agregar mas de 3 pokemones", 1, "El equipo ya esta lleno.");
+        if (getNumPoke() >= MAX_EQUIPO) {
+            throw Epersonalizado("Error: no se pueden agregar mas de 3 pokemones", 1, "El equipo ya esta lleno.");
+        }
+        string nom = leerTexto("Ingresa el nombre del Pokemon: ");
+        string color = leerTexto("Ingresa el color de tu Pokemon: ");
+        int ataque = leerEntero("Ingresa la potencia de ataque (200-300): ", 200, 300);
+        int vida = leerEntero("Ingresa el nivel de vida (70-100): ", 70, 100);
+        int tipo = leerEntero("Selecciona el tipo del Pokemon:\n1. Fuego\n2. Agua\n3. Tierra\nOpcion: ", 1, 3);
+
+        unique_ptr<Pokemon> p;
+        switch (tipo) {
+            case 1: {
+                int temp = leerEntero("Ingresa la temperatura maxima (200-300): ", 200, 300);
+                p = make_unique<PokemonFuego>(nom, color, vida, ataque, temp);
+                break;
             }
-        } catch (Epersonalizado& e) {
-            cout << e.what() << endl << "Por favor, selecciona otra opcion." << endl;
+            case 2: {
+                int tiempo = leerEntero("Ingresa el tiempo bajo el agua (200-300): ", 200, 300);
+                p = make_unique<PokemonAgua>(nom, color, vida, ataque, tiempo);
+                break;
+            }
+            default: {
+                int res = leerEntero("Ingresa la resistencia al viento (200-300): ", 200, 300);
+                p = make_unique<PokemonTierra>(nom, color, vida, ataque, res);
+                break;
+            }
         }
+        historial.agregarAccion("Pokemon " + p->getNombre() + " agregado al equipo.");
+        cout << p->getNombre() << " ha sido agregado a tu equipo." << endl;
+        equipo.push_back(std::move(p));
     }
-    void setNombre(string _nombre) { nombre = _nombre; }
+
     void mostrarEquipo() const {
-        cout << nombre << " tiene los siguientes Pokemon: "<<endl;
-        int index = 1; // contador para enumerar posicion
-        for (const auto& p : equipo) {//caracteristica c++ para recorrer todo el vector, const indica que p (nombre para acceder a cada elemrnto) no cambiara, auto& deduc el tipo de elemento y lo pasa por referencia, :equipo es lo que se esta iterando
-            cout << index << ". ";
+        cout << nombre << " tiene los siguientes Pokemon: " << endl;
+        int index = 1;
+        for (const auto& p : equipo) {
+            cout << index++ << ". ";
             p->detallesEspecificos();
-            index++;
-            cout<<endl;
         }
     }
-    int getNumPoke() {
-        return equipo.size();
-    }
+
     Pokemon* elegirPokemon() {
         mostrarEquipo();
-        int indice;
-        cout << "Elige tu Pokemon para la batalla : ";
-        cin >> indice;
-        cin.ignore();
-
-        // valores de 1 hasta equipo.size()
-        while (!(indice >= 1 && indice <= equipo.size())) {
-            cout << "Has digitado un valor invalido. Ingresa un numero entre 1 y la cantidad de Pokemon que tienes (" << equipo.size() << "): ";
-            cin >> indice;
-            cin.ignore();
-        }
-
-        indice -= 1; // ajuste del indice a base 0 para acceder al vector
-        equipo[indice]->saludar();
-        return equipo[indice];
+        int indice = leerEntero(nombre + ", elige tu Pokemon para la batalla: ", 1, getNumPoke());
+        Pokemon* elegido = equipo[indice - 1].get(); // get(): puntero sin ceder la propiedad
+        elegido->saludar();
+        return elegido;
     }
 
-    void historialBatallas() const {
-        historial.mostrarHistorial();
-    }
+    void mostrarHistorial() const { historial.mostrarHistorial("Historial de " + nombre); }
 
-    friend class Batalla;//para otrgarle acceso completo a la clase batalla y pueda interactuar directamente con metodos y atributos
-
-    ~Entrenador() {
-        for (Pokemon* p : equipo) {
-            delete p;
-        }
-    }//destructor que libera la memoria de cada pokemon almacenado en equipo
+    // Batalla es amiga: puede escribir directamente en el historial privado
+    // del entrenador para dejar constancia de victorias y derrotas.
+    friend class Batalla;
 };
+
+// ------------------------------------------------------------------
+// Batalla
+// ------------------------------------------------------------------
 class Batalla {
 private:
     Historial historial;
     Entrenador* entrenador1;
     Entrenador* entrenador2;
-int contadorEspecial= 0, contadorEspecial2=0;
-public:
-    Batalla(Entrenador* e1, Entrenador* e2) : entrenador1(e1), entrenador2(e2) {}//constructor d batalla que inicializa los punters con los entrenadores pasados por parametro
-    void turno(Pokemon* tu, Pokemon* rival);
-    void turnoRival(Pokemon* tu, Pokemon* rival);
-    bool derrotado(Pokemon* poke);
-    void iniciar();
-    void verHistorial() {
-        historial.mostrarHistorial();
-    }
+    static const int RONDAS_PARA_EVOLUCIONAR = 4;
 
+    // Un solo metodo para los dos jugadores. Antes habia turno() y turnoRival()
+    // copiados; la copia tenia dos errores: en Golpe Karate restaba el dano a
+    // la vida del rival y se la asignaba a tu Pokemon, y si el jugador 2
+    // escogia mal despues de gastar el especial perdia el turno.
+    void turno(Entrenador* jugador, Pokemon* atacante, Pokemon* defensor, bool& especialUsado);
+    void ofrecerCuracion(Entrenador* jugador, Pokemon* poke);
+    void registrarResultado(Entrenador* ganador, Entrenador* perdedor, Pokemon* pokeGanador);
+
+public:
+    Batalla(Entrenador* e1, Entrenador* e2) : entrenador1(e1), entrenador2(e2) {}
+    void iniciar();
+    void verHistorial() const { historial.mostrarHistorial("Historial de batallas"); }
 };
 
-void Batalla::turno(Pokemon* tu, Pokemon* rival) {
-    int opc;
-    bool turn = false;
-    while (!turn) {
-        cout << "\n\t ------ TURNO JUGADOR #1 ------" << endl;
-        cout << tu->getNombre() << " --> Vida: " << tu->getNivelVida() << endl;
-        cout << rival->getNombre() << " --> Vida: " << rival->getNivelVida() << endl;
+void Batalla::turno(Entrenador* jugador, Pokemon* atacante, Pokemon* defensor, bool& especialUsado) {
+    cout << "\n\t ------ TURNO DE " << jugador->getNombre() << " ------" << endl;
+    cout << atacante->getNombre() << " --> Vida: " << atacante->getNivelVida() << "/" << atacante->getVidaMaxima() << endl;
+    cout << defensor->getNombre() << " --> Vida: " << defensor->getNivelVida() << "/" << defensor->getVidaMaxima() << endl;
+    cout << "\t ------ ATAQUES ------" << endl;
+    cout << "1. Golpe Karate (dano fijo)" << endl;
+    cout << "2. Mordisco (un poco mas debil, 25% de critico)" << endl;
+    if (!especialUsado) {
+        cout << "3. Ataque especial de su tipo (solo una vez por batalla, el mas fuerte)" << endl;
+    }
+    int opc = leerEntero("Selecciona tu ataque: ", 1, especialUsado ? 2 : 3);
 
-        cout << "\t ------ ATAQUES ------" << endl;
-        cout << "1. Golpe Karate" << endl;
-        cout << "2. Mordisco" << endl;
-        cout << "3. Ataque especial (solo una vez): aumenta la potencia de ataque" << endl;
-        cout << "Selecciona tu ataque: ";
-        cin >> opc;
+    int danio = 0;
+    string nombreAtaque;
+    if (opc == 1) {
+        danio = atacante->ataque1();
+        nombreAtaque = "el golpe Karate";
+    } else if (opc == 2) {
+        bool critico = false;
+        danio = atacante->ataque2(critico);
+        nombreAtaque = critico ? "un Mordisco critico" : "el ataque Mordisco";
+    } else {
+        danio = atacante->usarAtaqueEspecial();
+        nombreAtaque = "el ataque especial";
+        especialUsado = true;
+    }
 
-        switch (opc) {
-            case 1: {
-                rival->setNivelVida(rival->getNivelVida() - tu->ataque1());
-                turn = true;
-                cout << tu->getNombre() << " ha realizado el golpe Karate." << endl;
-                historial.agregarAccion(tu->getNombre() + " ha realizado el golpe Karate contra " + rival->getNombre() + ".");
-                break;
-            }
-            case 2: {
-                rival->setNivelVida(rival->getNivelVida() - tu->ataque2());
-                turn = true;
-                cout << tu->getNombre() << " ha realizado el ataque Mordisco." << endl;
-                historial.agregarAccion(tu->getNombre() + " ha realizado el ataque Mordisco contra " + rival->getNombre() + ".");
-                break;
-            }
-            case 3: {
+    defensor->recibirDanio(danio);
+    cout << atacante->getNombre() << " ha realizado " << nombreAtaque << " (" << danio << " de dano)." << endl;
+    historial.agregarAccion(atacante->getNombre() + " ha realizado " + nombreAtaque + " contra " +
+                            defensor->getNombre() + " (" + to_string(danio) + " de dano).");
+}
 
-                if (contadorEspecial > 0) {
-                    cout << "Ya realizaste el ataque especial, elige otro tipo de ataque" << endl;
-                    while (opc == 3) {
-                        cout << "\t ------ ATAQUES ------" << endl;
-                        cout << "1. Golpe Karate" << endl;
-                        cout << "2. Mordisco" << endl;
-                        cout << "Selecciona tu ataque: ";
-                        cin >> opc;
-                        if (opc == 1) {
-                            int vida = (rival->getNivelVida() - (tu->ataque1()));
-                            (rival->setNivelVida(vida));
-                            turn = true;
-                            cout << endl;
-                            cout << tu->getNombre() << " ha realizado el golpe Karate " << endl;
-                            historial.agregarAccion(tu->getNombre() + " ha realizado el golpe Karate contra " + rival->getNombre() + ".");
-                        } else if (opc == 2) {
-                            int vida = rival->getNivelVida() - tu->ataque2();
-                            rival->setNivelVida(vida);
-                            turn = true;
-                            cout << endl;
-                            cout << (tu->getNombre()) << " ha realizado el ataque mordisco" << endl;
-                            historial.agregarAccion(tu->getNombre() + " ha realizado el golpe mordisco contra " + (rival->getNombre() + "."));
-                        } else {
-                            cout << "escoja otra vez" << endl;
-                        }
-                    }
-                } else {
-                    int vida = rival->getNivelVida() - tu->usarAtaqueEspecial();
-                    rival->setNivelVida(vida);
-                    turn = true;
-                    cout << endl;
-                    //cout << (tu->usarAtaqueEspecial() )<< endl;
-                    historial.agregarAccion(tu->getNombre() + " ha realizado el ataque especial contra "+ rival->getNombre() + ".");
-                    contadorEspecial = 1; //Indica que ya se uso el ataque especial
-                }
-
-                break;
-            }
-            default:
-                cout << "Opcion no valida." << endl;
-                break;
-        }
+void Batalla::ofrecerCuracion(Entrenador* jugador, Pokemon* poke) {
+    if (poke->estaDerrotado() || poke->getNivelVida() > 45 || poke->getContadorCurar() >= Pokemon::MAX_CURACIONES) {
+        return;
+    }
+    cout << "AVISO PARA " << jugador->getNombre() << ": la vida de tu Pokemon " << poke->getNombre()
+         << " es inferior a 45, deseas curarlo? (" << Pokemon::MAX_CURACIONES - poke->getContadorCurar()
+         << " oportunidades)" << endl;
+    int opc = leerEntero("1. Si\n2. No\nOpcion: ", 1, 2);
+    if (opc == 1 && poke->sanar()) {
+        historial.agregarAccion(poke->getNombre() + " ha sido sanado.");
+    } else if (opc == 2) {
+        cout << "Decidiste no sanar a tu Pokemon" << endl;
+        historial.agregarAccion(jugador->getNombre() + " decidio no sanar a " + poke->getNombre() + ".");
     }
 }
 
-void Batalla::turnoRival(Pokemon* tu, Pokemon* rival) {
-    int opc;
-    bool turn = false;
-    while (!turn) {
-        cout << "\n\t ------ TURNO JUGADOR #2 ------" << endl;
-        cout << tu->getNombre() << " --> Vida: " << tu->getNivelVida() << endl;
-        cout << rival->getNombre() << " --> Vida: " << rival->getNivelVida() << endl;
-
-        cout << "\t ------ ATAQUES ------" << endl;
-        cout << "1. Golpe Karate" << endl;
-        cout << "2. Mordisco" << endl;
-        cout << "3. Ataque especial (solo una vez): aumenta la potencia de ataque" << endl;
-        cout << "Selecciona tu ataque: ";
-        cin >> opc;
-
-        switch (opc) {
-            case 1: {
-                tu->setNivelVida(rival->getNivelVida() - rival->ataque1());
-                turn = true;
-                cout << rival->getNombre() << " ha realizado el golpe Karate." << endl;
-                historial.agregarAccion(rival->getNombre() + " ha realizado el golpe Karate contra " + tu->getNombre() + ".");
-                break;
-            }
-            case 2: {
-                tu->setNivelVida(tu->getNivelVida() - rival->ataque2());
-                turn = true;
-                cout << rival->getNombre() << " ha realizado el ataque Mordisco." << endl;
-                historial.agregarAccion(rival->getNombre() + " ha realizado el ataque Mordisco contra " + tu->getNombre() + ".");
-                break;
-            }
-            case 3: {
-                if (contadorEspecial2 > 0) {
-                    cout << "Ya utilizaste el ataque especial una vez, elige otro ataque." << endl;
-                    cout << "\t ------ ATAQUES ------" << endl;
-                    cout << "1. Golpe Karate" << endl;
-                    cout << "2. Mordisco" << endl;
-                    cout << "Selecciona tu ataque: ";
-                    cin >> opc;
-
-                    if (opc == 1) {
-                        tu->setNivelVida(tu->getNivelVida() - rival->ataque1());
-                        cout << "El rival " << rival->getNombre() << " ha realizado el golpe Karate." << endl;
-                        historial.agregarAccion("El rival " + rival->getNombre() + " ha realizado el golpe Karate contra " + tu->getNombre() + ".");
-                    } else if (opc == 2) {
-                        tu->setNivelVida(tu->getNivelVida() - rival->ataque2());
-                        cout << "El rival " << rival->getNombre() << " ha realizado el ataque Mordisco." << endl;
-                        historial.agregarAccion("El rival " + rival->getNombre() + " ha realizado el ataque Mordisco contra " + tu->getNombre() + ".");
-                    } else {
-                        cout << "Opcion no valida" << endl;
-                    }
-                } else {
-                    tu->setNivelVida(tu->getNivelVida() - rival->usarAtaqueEspecial());
-                    cout << rival->getNombre() << " ha realizado el ataque especial contra " << tu->getNombre() << "." << endl;
-                    historial.agregarAccion(rival->getNombre() + " ha realizado el ataque especial contra " + tu->getNombre() + ".");
-                    contadorEspecial2 = 1; // Indica que ya se usó el ataque especial
-                }
-                turn = true;
-                break;
-            }
-            default:
-                cout << "Opcion no valida" << endl;
-            break;
-        }
-    }
+void Batalla::registrarResultado(Entrenador* ganador, Entrenador* perdedor, Pokemon* pokeGanador) {
+    cout << pokeGanador->getNombre() << " ha ganado la batalla para " << ganador->getNombre() << "!" << endl;
+    historial.agregarAccion("El jugador " + ganador->getNombre() + " ha ganado la batalla.");
+    // Acceso directo al historial privado gracias a "friend class Batalla".
+    ganador->historial.agregarAccion("Gano una batalla contra " + perdedor->getNombre() + ".");
+    perdedor->historial.agregarAccion("Perdio una batalla contra " + ganador->getNombre() + ".");
 }
-bool Batalla::derrotado(Pokemon* poke) {
-    if (poke->getNivelVida() <= 0) {
-        cout << poke->getNombre() << " ha sido derrotado!" << endl;
-        historial.agregarAccion(poke->getNombre() + " ha sido derrotado.");
-        contadorEspecial=0;
-        contadorEspecial2=0;
-        return true;
-    }
-    return false;
-}
+
 void Batalla::iniciar() {
     Pokemon* poke1 = entrenador1->elegirPokemon();
     Pokemon* poke2 = entrenador2->elegirPokemon();
-    int opc;
-    bool fin = false;
+    historial.agregarAccion("Nueva batalla: " + poke1->getNombre() + " vs " + poke2->getNombre() + ".");
 
-    do {
-        // Turno del jugador
-        turno(poke1, poke2);
-        if (derrotado(poke2)) {
-            cout << poke2->getNombre() << " ha sido derrotado. " << poke1->getNombre() << " ha ganado la batalla." << endl;
-            historial.agregarAccion("El jugador " + entrenador1->getNombre() + " ha ganado."+"\n-----------Historial de Acciones:-------------\n");
-            fin = true;
-        }
-        // Curacion del Pokemon del jugador
-        if (poke2->getNivelVida() <= 45 && poke2->getContadorCurar2() < 3 && poke2->getNivelVida() > 0) {
-            //si la vida del poke del jugador es infierior a 45 y lo ha hecho menos de tres veces, se le pregunta si lo quiere sanar
-            cout << "AVISO PARA "<<entrenador2->getNombre()<<":  La vida de tu Pokemon " << poke2->getNombre() << " es inferior a 45, deseas curarlo? (3 oportunidades)" << endl;
-            cout << "1. Si\n2. No" << endl;
-            cin >> opc;
-            cin.ignore();
-            switch (opc) {
-                case 1: {
-                    poke2->sanar2();
-                    historial.agregarAccion(poke2->getNombre() + " ha sido sanado.");
-                    break;
-                }
-                case 2: {
-                    cout << "Decidiste no sanar a tu Pokemon" << endl;
-                    historial.agregarAccion("El jugador decidio no sanar a " + poke2->getNombre()+".");
-                    break;
-                }
-                default: {
-                    cout << "No has digitado una opcion valida" << endl;
-                    break;
-                }
-            }
-        }
-        // Verificar si el Pokemon rival fue derrotado
-        if(!fin){
-            // Turno del rival
-            turnoRival(poke1, poke2);
-            if (derrotado(poke1)) {//si luego del del rival turno, tu poke fue derrotado, se acaba el ciclo
-                cout << poke1->getNombre() << " ha sido derrotado. " << poke2->getNombre() << " ha ganado la batalla." << endl;
-                historial.agregarAccion("El jugador " + entrenador2->getNombre() + " ha ganado."+"\n-----------Historial de Acciones:-------------\n");
-                fin = true;
-            }
-            // Curacion del Pokemon rival
-            if (poke1->getNivelVida() <= 45 && poke1->getContadorCurar() < 3 && poke1->getNivelVida() > 0) {
-                //si la vida del poke del rival es infierior a 45 y lo ha hecho menos de tres veces, se le pregunta si lo quiere sanar
-                cout << "AVISO PARA "<<entrenador1->getNombre()<<": La vida de tu Pokemon " << poke1->getNombre() << " es inferior a 45, deseas curarlo? (3 oportunidades)" << endl;
-                cout << "1. Si\n2. No" << endl;
-                cin >> opc;
-                cin.ignore();
-                switch (opc) {
-                    case 1: {
-                        poke1->sanar();
-                        historial.agregarAccion(poke1->getNombre() + " ha sido sanado.");
-                        break;
-                    }
-                    case 2: {
-                        cout << "Decidiste no sanar a tu Pokemon" << endl;
-                        historial.agregarAccion("El jugador decidio no sanar a " + poke1->getNombre()+".");
-                        break;
-                    }
-                    default: {
-                        cout << "No has digitado una opcion valida" << endl;
-                        break;
-                    }
-                }
-            }
-        }
+    // El ataque especial y las rondas son de cada batalla, por eso viven aqui
+    // y no como atributos que habia que acordarse de reiniciar.
+    bool especial1 = false, especial2 = false;
+    int rondas = 0;
 
-            // Evolucion si la batalla sigue
-            if(poke1->aumentarRondas()&& !fin) {
-                cout<<"JUGADOR "<<entrenador1->getNombre()<<endl;;
-                poke1->evolucionar();
-                historial.agregarAccion("El pokemon de "+ entrenador1->getNombre() + " ha evolucionado.");
-                cout<<"JUGADOR "<<entrenador2->getNombre()<<endl;;
-                poke2->evolucionar();
-                historial.agregarAccion("El pokemon de "+ entrenador2->getNombre() + " ha evolucionado.");
-            }//si no hay derrotado en medio de los turnos, se completa una ronda
-    } while (!fin);
-    // Restablecer vidas al finalizar la batalla
-    poke1->setcontadorsanar1(0);
-    poke2->setcontadorsanar2(0);
-    poke1->restablecerVida();
-    poke2->restablecerVida();
-    poke1->setcontadorrondas(0);
+    while (true) {
+        turno(entrenador1, poke1, poke2, especial1);
+        if (poke2->estaDerrotado()) {
+            cout << poke2->getNombre() << " ha sido derrotado!" << endl;
+            registrarResultado(entrenador1, entrenador2, poke1);
+            break;
+        }
+        ofrecerCuracion(entrenador2, poke2);
 
+        turno(entrenador2, poke2, poke1, especial2);
+        if (poke1->estaDerrotado()) {
+            cout << poke1->getNombre() << " ha sido derrotado!" << endl;
+            registrarResultado(entrenador2, entrenador1, poke2);
+            break;
+        }
+        ofrecerCuracion(entrenador1, poke1);
+
+        // La ronda solo termina si nadie fue derrotado. El contador es de la
+        // batalla, asi los dos Pokemon evolucionan al mismo tiempo.
+        rondas++;
+        cout << "\n La ronda " << rondas << " ha finalizado\n\t ..........................\n" << endl;
+        if (rondas % RONDAS_PARA_EVOLUCIONAR == 0) {
+            cout << "JUGADOR " << entrenador1->getNombre() << endl;
+            poke1->evolucionar();
+            historial.agregarAccion("El pokemon de " + entrenador1->getNombre() + " ha evolucionado a " + poke1->getNombre() + ".");
+            cout << "JUGADOR " << entrenador2->getNombre() << endl;
+            poke2->evolucionar();
+            historial.agregarAccion("El pokemon de " + entrenador2->getNombre() + " ha evolucionado a " + poke2->getNombre() + ".");
+        }
+    }
+
+    poke1->restablecer();
+    poke2->restablecer();
 }
 
 int main() {
-    string nomJugador1, nomJugador2;
     Entrenador entrenador1, entrenador2;
-    Batalla batalla(&entrenador1, &entrenador2);//pasa las direcciones de los objetos, ya que batalla tiene apuntador
-    int opc;
+    Batalla batalla(&entrenador1, &entrenador2);
 
-    cout << endl;
-    cout << endl;
-    cout << "\t ---------------------------------------------" << endl;
+    cout << "\n\n\t ---------------------------------------------" << endl;
     cout << "\t ------Bienvenido/a al juego Pokemon----------" << endl;
-    cout << "\t ---------------------------------------------" << endl;
-    cout << endl;
+    cout << "\t ---------------------------------------------\n" << endl;
 
-    cout << "Ingresa tu nombre (Jugador #1): ";
-    cin >> nomJugador1;
-    cin.ignore();
-    entrenador1.setNombre(nomJugador1);
-        cout << "Ingresa tu nombre (Jugador #2): ";
-        cin >> nomJugador2;
-        cin.ignore();
-        entrenador2.setNombre(nomJugador2);
+    entrenador1.setNombre(leerTexto("Ingresa tu nombre (Jugador #1): "));
+    entrenador2.setNombre(leerTexto("Ingresa tu nombre (Jugador #2): "));
+
+    int opc;
     do {
-        cout << endl;
-        cout << endl;
-        cout << "\t-------MENU-------" << endl;
-        cout << "1. Agregar Pokemon al Jugador 1 (" <<entrenador1.getNombre()<<")"<<endl;
-        cout << "2. Agregar Pokemon al Jugador 2 (" <<entrenador2.getNombre()<<")"<<endl;
-        cout << "3. Mostrar equipo Jugador 1 (" <<entrenador1.getNombre()<<")"<<endl;
-        cout << "4. Mostrar equipo Jugador 2 (" <<entrenador2.getNombre()<<")"<<endl;
+        cout << "\n\n\t-------MENU-------" << endl;
+        cout << "1. Agregar Pokemon al Jugador 1 (" << entrenador1.getNombre() << ")" << endl;
+        cout << "2. Agregar Pokemon al Jugador 2 (" << entrenador2.getNombre() << ")" << endl;
+        cout << "3. Mostrar equipo Jugador 1 (" << entrenador1.getNombre() << ")" << endl;
+        cout << "4. Mostrar equipo Jugador 2 (" << entrenador2.getNombre() << ")" << endl;
         cout << "5. Iniciar batalla" << endl;
         cout << "6. Ver historial" << endl;
         cout << "7. Salir" << endl;
-        cout << "Selecciona una opcion: ";
-        cin >> opc;
-        cin.ignore();
-        switch (opc) {
-            case 1:
-                entrenador1.agregarPokemon();
-                break;
-            case 2:
-                 entrenador2.agregarPokemon();
-            break;
-            case 3:
-                if (entrenador1.getNumPoke() == 0) {
-                    cout << "No tienes ningun Pokemon en tu equipo." << endl;
-                } else {
-                     entrenador1.mostrarEquipo();
-                }
-                break;
-            case 4:
-                if (entrenador2.getNumPoke() == 0) {
-                    cout << "No tienes ningun Pokemon en tu equipo." << endl;
-                } else {
-                    entrenador2.mostrarEquipo();
-                }
-            break;
-            case 5: {
-                try {
-                    if (entrenador1.getNumPoke() == 0||entrenador2.getNumPoke()==0) {
-                        throw Epersonalizado2("Error: no se puede iniciar la batalla", 1, "Uno o ambos jugadores no ha agregado ningun pokemon.");
-            }else{
-                        batalla.iniciar();
-            }
-                    } catch (Epersonalizado2& e) {
-                        cout << e.what() << endl << "Por favor, agrega pokemones a tu equpo." << endl;
-                    }
-                break;
-            }
-            case 6: {
-                //Historial historial;
-                batalla.verHistorial();
-                break;
-            }
-            case 7:
-                cout << "Vuelvan a jugar pronto!" << endl;
+        opc = leerEntero("Selecciona una opcion: ", 1, 7);
 
-                break;
-            default:
-                cout << "Opcion no valida." << endl;
+        try {
+            switch (opc) {
+                case 1: entrenador1.agregarPokemon(); break;
+                case 2: entrenador2.agregarPokemon(); break;
+                case 3:
+                case 4: {
+                    Entrenador& e = (opc == 3) ? entrenador1 : entrenador2;
+                    if (e.getNumPoke() == 0) cout << e.getNombre() << " no tiene ningun Pokemon en su equipo." << endl;
+                    else e.mostrarEquipo();
+                    break;
+                }
+                case 5:
+                    if (entrenador1.getNumPoke() == 0 || entrenador2.getNumPoke() == 0) {
+                        throw Epersonalizado("Error: no se puede iniciar la batalla", 1,
+                                             "Uno o ambos jugadores no ha agregado ningun pokemon.");
+                    }
+                    batalla.iniciar();
+                    break;
+                case 6:
+                    batalla.verHistorial();
+                    entrenador1.mostrarHistorial();
+                    entrenador2.mostrarHistorial();
+                    break;
+                case 7:
+                    cout << "Vuelvan a jugar pronto!" << endl;
+                    break;
+            }
+        } catch (const Epersonalizado& e) {
+            mostrarError(e);
+            cout << "Por favor, selecciona otra opcion." << endl;
         }
     } while (opc != 7);
 
