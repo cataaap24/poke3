@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poke3</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <main id="app">
+
+    <!-- ============================ INICIO ============================ -->
+    <section id="pantalla-inicio" class="pantalla activa" aria-labelledby="titulo-inicio">
+      <div class="inicio">
+        <div class="inicio-texto">
+          <h1 id="titulo-inicio" class="marca">Poke3</h1>
+          <p class="bajada">Arma un equipo con Pokémon reales y lucha contra la computadora o contra alguien a tu lado.</p>
+
+          <form id="form-inicio" class="form-inicio" novalidate>
+            <fieldset class="grupo">
+              <legend>Modo de juego</legend>
+              <div class="selector" role="radiogroup">
+                <label class="opcion">
+                  <input type="radio" name="modo" value="cpu" checked>
+                  <span><strong>Contra la CPU</strong><small>Tú contra la computadora</small></span>
+                </label>
+                <label class="opcion">
+                  <input type="radio" name="modo" value="local">
+                  <span><strong>Dos jugadores</strong><small>Se turnan el mismo teclado</small></span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="fila-campos">
+              <label class="campo">
+                <span>Tu nombre</span>
+                <input id="nombre1" maxlength="20" autocomplete="off" value="Cata" required>
+              </label>
+              <label class="campo" id="campo-nombre2">
+                <span>Nombre del jugador 2</span>
+                <input id="nombre2" maxlength="20" autocomplete="off" value="Jugador 2">
+              </label>
+            </div>
+
+            <fieldset class="grupo" id="grupo-dificultad">
+              <legend>Dificultad</legend>
+              <div class="segmentos" role="radiogroup">
+                <label><input type="radio" name="dificultad" value="facil"><span>Fácil</span></label>
+                <label><input type="radio" name="dificultad" value="normal" checked><span>Normal</span></label>
+                <label><input type="radio" name="dificultad" value="dificil"><span>Difícil</span></label>
+              </div>
+            </fieldset>
+
+            <fieldset class="grupo">
+              <legend>Pokémon por equipo</legend>
+              <div class="segmentos" role="radiogroup">
+                <label><input type="radio" name="tamano" value="1"><span>1</span></label>
+                <label><input type="radio" name="tamano" value="2"><span>2</span></label>
+                <label><input type="radio" name="tamano" value="3" checked><span>3</span></label>
+                <label><input type="radio" name="tamano" value="4"><span>4</span></label>
+                <label><input type="radio" name="tamano" value="6"><span>6</span></label>
+              </div>
+            </fieldset>
+
+            <p class="error" id="error-inicio" role="alert" hidden></p>
+            <div class="acciones-inicio">
+              <button type="submit" class="boton principal">Armar equipos</button>
+              <button type="button" class="boton" id="ver-historial">Ver partidas anteriores</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="vitrina" aria-hidden="true">
+          <div class="vitrina-campo">
+            <img class="vitrina-poke v1" alt="">
+            <img class="vitrina-poke v2" alt="">
+            <img class="vitrina-poke v3" alt="">
+          </div>
+          <p class="vitrina-pie" id="vitrina-pie"></p>
+        </div>
+      </div>
+      <p class="estado-servidor" id="estado-servidor" role="status"></p>
+    </section>
+
+    <!-- ========================= ARMAR EQUIPO ========================= -->
+    <section id="pantalla-equipo" class="pantalla" aria-labelledby="titulo-equipo">
+      <header class="cabecera">
+        <button class="boton enlace" data-ir="inicio">Volver</button>
+        <h2 id="titulo-equipo">Equipo de Cata</h2>
+        <p class="ayuda" id="ayuda-equipo">Busca por nombre o número. Toca un Pokémon para ver sus datos y cambiar sus movimientos.</p>
+      </header>
+
+      <div class="armador">
+        <div class="buscador">
+          <label class="campo">
+            <span>Buscar Pokémon</span>
+            <input id="busqueda" type="search" placeholder="Ej: pikachu o 25" autocomplete="off" aria-controls="resultados">
+          </label>
+          <ul id="resultados" class="resultados" aria-label="Resultados de búsqueda"></ul>
+          <button class="boton" id="al-azar">Agregar uno al azar</button>
+        </div>
+
+        <div class="ficha" id="ficha" aria-live="polite">
+          <p class="vacio">Escoge un Pokémon de la lista para ver sus datos.</p>
+        </div>
+
+        <aside class="mi-equipo" aria-labelledby="titulo-slots">
+          <h3 id="titulo-slots">Tu equipo <span id="conteo-equipo"></span></h3>
+          <ol id="slots" class="slots"></ol>
+          <p class="error" id="error-equipo" role="alert" hidden></p>
+          <button class="boton principal" id="equipo-listo" disabled>Continuar</button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================ BATALLA ============================ -->
+    <section id="pantalla-batalla" class="pantalla" aria-label="Batalla">
+      <div class="batalla">
+        <div class="barra-superior">
+          <span class="turno" id="turno">Turno 1</span>
+          <button class="boton enlace" id="ver-registro" aria-expanded="false" aria-controls="registro">Registro</button>
+        </div>
+
+        <div class="campo-batalla" id="campo">
+          <div class="destello" id="destello"></div>
+
+          <div class="info info-rival" id="info-1">
+            <div class="info-linea">
+              <strong class="info-nombre"></strong><span class="info-nivel"></span>
+            </div>
+            <div class="info-tipos"></div>
+            <div class="vida"><span class="vida-etiqueta">PS</span><div class="vida-barra"><div class="vida-relleno"></div></div></div>
+            <div class="info-pie"><span class="info-estado"></span><span class="info-equipo"></span></div>
+          </div>
+          <div class="puesto puesto-rival">
+            <img class="sprite" id="sprite-1" alt="">
+            <div class="plataforma"></div>
+          </div>
+
+          <div class="puesto puesto-mio">
+            <img class="sprite" id="sprite-0" alt="">
+            <div class="plataforma"></div>
+          </div>
+          <div class="info info-mia" id="info-0">
+            <div class="info-linea">
+              <strong class="info-nombre"></strong><span class="info-nivel"></span>
+            </div>
+            <div class="info-tipos"></div>
+            <div class="vida"><span class="vida-etiqueta">PS</span><div class="vida-barra"><div class="vida-relleno"></div></div></div>
+            <div class="info-pie"><span class="info-estado"></span><span class="info-numeros"></span></div>
+          </div>
+        </div>
+
+        <div class="consola">
+          <div class="dialogo" id="dialogo" aria-live="polite"><p id="texto-dialogo"></p></div>
+          <div class="panel" id="panel">
+            <!-- El contenido lo dibuja batalla.js segun lo que toque escoger -->
+          </div>
+        </div>
+
+        <aside class="registro" id="registro" hidden>
+          <h3>Registro del combate</h3>
+          <ol id="lista-registro"></ol>
+        </aside>
+      </div>
+
+      <div class="cortina" id="cortina" hidden>
+        <div class="cortina-caja" role="dialog" aria-modal="true" aria-labelledby="cortina-titulo">
+          <h2 id="cortina-titulo"></h2>
+          <p id="cortina-texto"></p>
+          <div class="cortina-botones" id="cortina-botones"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================== HISTORIAL =========================== -->
+    <section id="pantalla-historial" class="pantalla" aria-labelledby="titulo-historial">
+      <header class="cabecera">
+        <button class="boton enlace" data-ir="inicio">Volver</button>
+        <h2 id="titulo-historial">Partidas anteriores</h2>
+      </header>
+      <div class="historial">
+        <div>
+          <h3>Victorias</h3>
+          <table class="tabla-victorias">
+            <thead><tr><th scope="col">Jugador</th><th scope="col">Victorias</th><th scope="col">Partidas</th></tr></thead>
+            <tbody id="tabla-victorias"></tbody>
+          </table>
+        </div>
+        <div>
+          <h3>Últimas partidas</h3>
+          <ol class="lista-partidas" id="lista-partidas"></ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="cargando" id="cargando" hidden role="status"><div class="cargando-caja"><span class="giro" aria-hidden="true"></span><p id="cargando-texto">Cargando…</p></div></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,578 @@
+// Pantalla de batalla.
+//
+// El servidor devuelve una lista de eventos por turno ("Pikachu usó
+// Impactrueno", "Squirtle perdió PS", "¡Es súper eficaz!"...). Esta vista los
+// reproduce uno por uno con animaciones y, al terminar, sincroniza todo con
+// el estado real que también mandó el servidor.
+
+import { servidor } from './api.js';
+import { TIPOS, ESTADOS, efectividad, textoEfectividad, chipTipo } from './tipos.js';
+import { $, crear, movimientoReducido } from './ui.js';
+
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const OBJETIVO_OBJETO = {
+  superpocion: (p) => p.vida > 0 && p.vida < p.vidaMax,
+  hiperpocion: (p) => p.vida > 0 && p.vida < p.vidaMax,
+  revivir: (p) => p.vida === 0,
+  cura_total: (p) => p.vida > 0 && p.estado !== 'none',
+};
+
+export class VistaBatalla {
+  constructor({ alTerminar }) {
+    this.alTerminar = alTerminar;
+    this.panel = $('#panel');
+    this.texto = $('#texto-dialogo');
+    this.campo = $('#campo');
+    this.saltar = false;
+    $('#dialogo').addEventListener('click', () => { this.saltar = true; });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === ' ' && document.querySelector('#pantalla-batalla.activa') && this.animando) {
+        e.preventDefault();
+        this.saltar = true;
+      }
+    });
+    $('#ver-registro').addEventListener('click', () => {
+      const r = $('#registro');
+      r.hidden = !r.hidden;
+      $('#ver-registro').setAttribute('aria-expanded', String(!r.hidden));
+      $('#ver-registro').textContent = r.hidden ? 'Registro' : 'Ocultar registro';
+    });
+  }
+
+  // =================================================================
+  // Inicio
+  // =================================================================
+  async comenzar(respuesta, equipos) {
+    this.equipos = equipos;
+    this.estado = respuesta.estado;
+    this.id = this.estado.id;
+    this.ultimoActor = undefined;
+    this.vista = [0, 1].map(() => ({ indice: -1, vida: 0, vidaMax: 1, estado: 'none' }));
+    this.estados = [0, 1].map((l) => this.estado.jugadores[l].equipo.map(() => 'none'));
+    this.caidos = [new Set(), new Set()];
+    $('#lista-registro').replaceChildren();
+    $('#registro').hidden = true;
+    $('#cortina').hidden = true;
+    $('#turno').textContent = 'Comienza el combate';
+    for (const l of [0, 1]) {
+      const s = $(`#sprite-${l}`);
+      s.style.visibility = 'hidden';
+      s.getAnimations().forEach((a) => a.cancel());
+      $(`#info-${l}`).classList.add('oculta');
+    }
+    this.dibujarPanel('espera');
+    await this.reproducir(respuesta.eventos);
+    this.sincronizar();
+    this.siguientePaso();
+  }
+
+  jugador(l) { return this.estado.jugadores[l]; }
+  datos(l, i) { return this.estado.jugadores[l].equipo[i]; }
+  esCPU() { return this.estado.modo === 'cpu'; }
+
+  // =================================================================
+  // Reproducción de eventos
+  // =================================================================
+  async reproducir(eventos) {
+    this.animando = true;
+    try {
+      for (const e of eventos) await this.mostrarEvento(e);
+    } finally {
+      this.animando = false;
+    }
+  }
+
+  async mostrarEvento(e) {
+    switch (e.tipo) {
+      case 'turno':
+        $('#turno').textContent = e.texto;
+        this.agregarRegistro(e.texto, 'separador');
+        return;
+      case 'cambio':
+        this.vista[e.lado] = { indice: e.indice, vida: e.vida, vidaMax: e.vidaMax, estado: this.estados[e.lado][e.indice] };
+        this.ponerSprite(e.lado);
+        this.actualizarInfo(e.lado, false);
+        await Promise.all([this.animEntrar(e.lado), this.decir(e.texto)]);
+        return;
+      case 'ataque':
+        await this.decir(e.texto, 250);
+        await this.animAtaque(e.lado, e.tipoMovimiento);
+        return;
+      case 'danio': {
+        const v = this.vista[e.lado];
+        v.vida = e.vida;
+        const golpe = this.animGolpe(e.lado, e.efectividad > 1 || e.critico);
+        this.actualizarInfo(e.lado, true);
+        await golpe;
+        await esperar(movimientoReducido() ? 0 : 450);
+        if (e.texto) await this.decir(e.texto);
+        return;
+      }
+      case 'curacion':
+        if (this.caidos[e.lado].has(e.indice) && e.vida > 0) this.caidos[e.lado].delete(e.indice);
+        if (this.vista[e.lado].indice === e.indice) {
+          this.vista[e.lado].vida = e.vida;
+          this.actualizarInfo(e.lado, true);
+          this.animBrillo(e.lado, '#5fd38d');
+        }
+        this.dibujarPuntos(e.lado);
+        await this.decir(e.texto);
+        return;
+      case 'estado':
+        if (e.indice !== undefined) this.estados[e.lado][e.indice] = e.detalle ?? 'none';
+        if (this.vista[e.lado].indice === e.indice) {
+          this.vista[e.lado].estado = e.detalle ?? 'none';
+          this.actualizarInfo(e.lado, false);
+          if (ESTADOS[e.detalle]) this.animBrillo(e.lado, ESTADOS[e.detalle].color);
+        }
+        await this.decir(e.texto);
+        return;
+      case 'debilitado':
+        this.caidos[e.lado].add(e.indice);
+        this.dibujarPuntos(e.lado);
+        await Promise.all([this.animCaer(e.lado), this.decir(e.texto)]);
+        return;
+      case 'fin':
+        await this.decir(e.texto, 900);
+        return;
+      default: // inicio, mensaje, fallo, objeto
+        await this.decir(e.texto);
+    }
+  }
+
+  // Escribe el texto letra por letra. Clic o espacio para adelantar.
+  async decir(texto, pausa = 650) {
+    if (!texto) return;
+    this.agregarRegistro(texto);
+    this.texto.classList.remove('error');
+    this.saltar = false;
+    if (movimientoReducido()) {
+      this.texto.textContent = texto;
+    } else {
+      for (let i = 1; i <= texto.length; i++) {
+        if (this.saltar) break;
+        this.texto.textContent = texto.slice(0, i);
+        await esperar(14);
+      }
+      this.texto.textContent = texto;
+    }
+    const fin = performance.now() + pausa;
+    this.saltar = false;
+    while (performance.now() < fin && !this.saltar) await esperar(30);
+    this.saltar = false;
+  }
+
+  agregarRegistro(texto, clase) {
+    const li = crear('li', clase, texto);
+    const ol = $('#lista-registro');
+    ol.append(li);
+    ol.scrollTop = ol.scrollHeight;
+  }
+
+  // =================================================================
+  // Dibujo del campo
+  // =================================================================
+  ponerSprite(l) {
+    const v = this.vista[l];
+    const pk = this.equipos[l][v.indice];
+    const img = $(`#sprite-${l}`);
+    const src = l === 0 ? pk.sprites.espalda : pk.sprites.frente;
+    img.src = src;
+    img.alt = pk.nombre;
+    img.classList.toggle('arte', src === pk.sprites.arte);
+    img.style.visibility = 'visible';
+  }
+
+  actualizarInfo(l, animar) {
+    const v = this.vista[l];
+    if (v.indice < 0) return;
+    const d = this.datos(l, v.indice);
+    const caja = $(`#info-${l}`);
+    caja.classList.remove('oculta');
+    caja.querySelector('.info-nombre').textContent = d.nombre;
+    caja.querySelector('.info-nivel').textContent = `Nv. ${d.nivel}`;
+    const tipos = caja.querySelector('.info-tipos');
+    tipos.replaceChildren(...d.tipos.map(chipTipo));
+    const fraccion = Math.max(0, v.vida / v.vidaMax);
+    const relleno = caja.querySelector('.vida-relleno');
+    relleno.classList.toggle('sin-transicion', !animar);
+    relleno.style.width = `${fraccion * 100}%`;
+    relleno.dataset.nivel = fraccion > 0.5 ? 'alta' : fraccion > 0.2 ? 'media' : 'baja';
+    const est = caja.querySelector('.info-estado');
+    const e = ESTADOS[v.estado];
+    est.textContent = e ? e.nombre : '';
+    est.hidden = !e;
+    if (e) est.style.setProperty('--estado', e.color);
+    const numeros = caja.querySelector('.info-numeros');
+    if (numeros) numeros.textContent = `${v.vida} / ${v.vidaMax}`;
+    caja.querySelector('.vida').setAttribute('aria-label', `${d.nombre}: ${v.vida} de ${v.vidaMax} PS`);
+    this.dibujarPuntos(l);
+  }
+
+  // Un punto por cada Pokémon del equipo: lleno si sigue en pie.
+  dibujarPuntos(l) {
+    const cont = $(`#info-${l} .info-equipo`);
+    if (!cont) return;
+    const total = this.jugador(l).equipo.length;
+    cont.replaceChildren();
+    for (let i = 0; i < total; i++) {
+      const p = crear('span', this.caidos[l].has(i) ? 'punto caido' : 'punto');
+      cont.append(p);
+    }
+    cont.setAttribute('aria-label', `${total - this.caidos[l].size} de ${total} Pokémon en pie`);
+  }
+
+  sincronizar() {
+    for (const l of [0, 1]) {
+      const j = this.jugador(l);
+      const p = j.equipo[j.activo];
+      j.equipo.forEach((pk, i) => {
+        this.estados[l][i] = pk.estado;
+        if (pk.vida === 0) this.caidos[l].add(i); else this.caidos[l].delete(i);
+      });
+      const cambio = this.vista[l].indice !== j.activo;
+      this.vista[l] = { indice: j.activo, vida: p.vida, vidaMax: p.vidaMax, estado: p.estado };
+      if (cambio) this.ponerSprite(l);
+      $(`#sprite-${l}`).style.visibility = p.vida > 0 ? 'visible' : 'hidden';
+      this.actualizarInfo(l, false);
+    }
+  }
+
+  // =================================================================
+  // Animaciones (se omiten si el sistema pide reducir movimiento)
+  // =================================================================
+  animar(el, frames, opciones) {
+    if (movimientoReducido()) return Promise.resolve();
+    return el.animate(frames, opciones).finished.catch(() => {});
+  }
+
+  animEntrar(l) {
+    const img = $(`#sprite-${l}`);
+    return this.animar(img, [
+      { transform: 'scale(0.2)', opacity: 0, filter: 'brightness(3)' },
+      { transform: 'scale(1)', opacity: 1, filter: 'brightness(1)' },
+    ], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1.3)' });
+  }
+
+  async animAtaque(l, tipo) {
+    const img = $(`#sprite-${l}`);
+    const dx = l === 0 ? 46 : -46;
+    const dy = l === 0 ? -26 : 18;
+    const destello = $('#destello');
+    destello.style.setProperty('--tipo', (TIPOS[tipo] ?? TIPOS.none).color);
+    destello.dataset.objetivo = String(1 - l);
+    await this.animar(img, [
+      { transform: 'translate(0, 0)' },
+      { transform: `translate(${dx}px, ${dy}px)`, offset: 0.45 },
+      { transform: 'translate(0, 0)' },
+    ], { duration: 340, easing: 'ease-out' });
+    await this.animar(destello, [{ opacity: 0 }, { opacity: 0.85 }, { opacity: 0 }], { duration: 380 });
+  }
+
+  animGolpe(l, fuerte) {
+    const img = $(`#sprite-${l}`);
+    const parpadeo = this.animar(img, [{ opacity: 1 }, { opacity: 0.1 }, { opacity: 1 }, { opacity: 0.1 }, { opacity: 1 }],
+      { duration: 420 });
+    if (!fuerte) return parpadeo;
+    const temblor = this.animar(this.campo, [
+      { transform: 'translate(0,0)' }, { transform: 'translate(-8px, 2px)' }, { transform: 'translate(7px, -2px)' },
+      { transform: 'translate(-5px, 1px)' }, { transform: 'translate(0,0)' },
+    ], { duration: 360 });
+    return Promise.all([parpadeo, temblor]);
+  }
+
+  animBrillo(l, color) {
+    const img = $(`#sprite-${l}`);
+    return this.animar(img, [
+      { filter: 'drop-shadow(0 0 0 transparent)' },
+      { filter: `drop-shadow(0 0 14px ${color}) brightness(1.25)` },
+      { filter: 'drop-shadow(0 0 0 transparent)' },
+    ], { duration: 650 });
+  }
+
+  async animCaer(l) {
+    const img = $(`#sprite-${l}`);
+    await this.animar(img, [
+      { transform: 'translateY(0)', opacity: 1 },
+      { transform: 'translateY(60px)', opacity: 0 },
+    ], { duration: 500, easing: 'ease-in' });
+    img.style.visibility = 'hidden';
+  }
+
+  // =================================================================
+  // Turnos y panel de acciones
+  // =================================================================
+  siguientePaso() {
+    if (this.estado.fase === 'terminada') return this.mostrarFin();
+    const humanos = [0, 1].filter((l) => !this.jugador(l).cpu);
+    const reemplazo = humanos.find((l) => this.jugador(l).necesitaReemplazo);
+    if (reemplazo !== undefined) return this.turnoDe(reemplazo, () => this.dibujarPanel('pokemon', reemplazo, { forzado: true }));
+    const accion = humanos.find((l) => this.jugador(l).necesitaAccion);
+    if (accion !== undefined) return this.turnoDe(accion, () => this.dibujarPanel('menu', accion));
+    this.dibujarPanel('espera');
+  }
+
+  // En el modo de dos jugadores, antes de cambiar de jugador se tapa la
+  // pantalla para que el otro no vea lo que se escogió.
+  turnoDe(l, mostrar) {
+    if (this.esCPU() || this.ultimoActor === undefined || this.ultimoActor === l) {
+      this.ultimoActor = l;
+      return mostrar();
+    }
+    this.ultimoActor = l;
+    const nombre = this.jugador(l).nombre;
+    this.dibujarPanel('espera');
+    this.cortina(`Turno de ${nombre}`, `Pásale el teclado a ${nombre}. Así nadie ve lo que escoge el otro.`, [
+      { texto: `Soy ${nombre}, continuar`, principal: true, accion: mostrar },
+    ]);
+  }
+
+  pregunta(l) {
+    const pk = this.datos(l, this.jugador(l).activo);
+    return this.esCPU() ? `¿Qué hará ${pk.nombre}?` : `${this.jugador(l).nombre}, ¿qué hará ${pk.nombre}?`;
+  }
+
+  dibujarPanel(modo, l, opciones = {}) {
+    const p = this.panel;
+    p.replaceChildren();
+    p.dataset.modo = modo;
+    if (modo === 'espera') {
+      const texto = this.estado?.fase === 'terminada' ? 'Combate terminado.' : 'Esperando…';
+      p.append(crear('p', 'panel-espera', texto));
+      return;
+    }
+    if (modo === 'menu') {
+      this.texto.classList.remove('error');
+      this.texto.textContent = this.pregunta(l);
+      const botones = [
+        ['Luchar', 'principal', () => this.dibujarPanel('luchar', l)],
+        ['Pokémon', '', () => this.dibujarPanel('pokemon', l)],
+        ['Mochila', '', () => this.dibujarPanel('mochila', l)],
+        ['Rendirse', 'tenue', () => this.confirmarRendicion(l)],
+      ];
+      const g = crear('div', 'menu');
+      for (const [texto, clase, fn] of botones) {
+        const b = crear('button', `boton grande ${clase}`, texto);
+        b.addEventListener('click', fn);
+        g.append(b);
+      }
+      p.append(g);
+      g.querySelector('button').focus();
+      return;
+    }
+    if (modo === 'luchar') return this.panelLuchar(l);
+    if (modo === 'pokemon') return this.panelPokemon(l, opciones.forzado);
+    if (modo === 'mochila') return this.panelMochila(l);
+    if (modo === 'objetivo') return this.panelObjetivo(l, opciones.objeto);
+  }
+
+  botonVolver(l) {
+    const b = crear('button', 'boton enlace volver', 'Volver');
+    b.addEventListener('click', () => this.dibujarPanel('menu', l));
+    return b;
+  }
+
+  panelLuchar(l) {
+    const yo = this.datos(l, this.jugador(l).activo);
+    const rival = this.datos(1 - l, this.jugador(1 - l).activo);
+    const g = crear('div', 'movimientos');
+    const sinPP = yo.movimientos.every((m) => m.pp === 0);
+    if (sinPP) {
+      const b = crear('button', 'mov', '');
+      b.append(crear('strong', null, 'Forcejeo'), crear('span', 'mov-linea', 'Sin PP: golpea y te hiere un poco'));
+      b.addEventListener('click', () => this.enviar(l, { tipo: 'atacar', movimiento: 0 }));
+      g.append(b);
+    }
+    yo.movimientos.forEach((m, i) => {
+      if (sinPP) return;
+      const t = TIPOS[m.tipo] ?? TIPOS.none;
+      const b = crear('button', 'mov');
+      b.style.setProperty('--tipo', t.color);
+      b.style.setProperty('--tipo-texto', t.texto);
+      b.disabled = m.pp === 0;
+      const mult = efectividad(m.tipo, rival.tipos);
+      const pista = textoEfectividad(mult);
+      b.append(crear('strong', null, m.nombre));
+      const linea = crear('span', 'mov-linea');
+      linea.append(crear('span', 'mov-tipo', t.nombre), crear('span', null, `Poder ${m.poder}`),
+        crear('span', m.pp <= Math.ceil(m.ppMax / 4) ? 'pp-bajo' : null, `PP ${m.pp}/${m.ppMax}`));
+      b.append(linea);
+      if (pista) {
+        const s = crear('span', `mov-pista ${mult > 1 ? 'buena' : 'mala'}`, pista);
+        b.append(s);
+      }
+      b.setAttribute('aria-label', `${m.nombre}, tipo ${t.nombre}, poder ${m.poder}, ${m.pp} de ${m.ppMax} PP${pista ? ', ' + pista : ''}`);
+      b.addEventListener('click', () => this.enviar(l, { tipo: 'atacar', movimiento: i }));
+      g.append(b);
+    });
+    this.panel.append(g, this.botonVolver(l));
+    g.querySelector('button:not(:disabled)')?.focus();
+  }
+
+  panelPokemon(l, forzado) {
+    const j = this.jugador(l);
+    if (forzado) this.texto.textContent = `${j.nombre}, ¿quién sale ahora?`;
+    const lista = crear('div', 'lista-equipo');
+    j.equipo.forEach((pk, i) => {
+      const b = crear('button', 'miembro');
+      const enCombate = i === j.activo && pk.vida > 0;
+      b.disabled = enCombate || pk.vida === 0;
+      const img = crear('img'); img.src = this.equipos[l][i].sprites.frente; img.alt = '';
+      if (img.src === this.equipos[l][i].sprites.arte) img.classList.add('arte');
+      const info = crear('span', 'miembro-info');
+      info.append(crear('strong', null, pk.nombre));
+      const barra = crear('span', 'mini-vida');
+      const relleno = crear('span', 'mini-relleno');
+      const f = pk.vida / pk.vidaMax;
+      relleno.style.width = `${f * 100}%`;
+      relleno.dataset.nivel = f > 0.5 ? 'alta' : f > 0.2 ? 'media' : 'baja';
+      barra.append(relleno);
+      info.append(barra);
+      let nota = `${pk.vida} / ${pk.vidaMax} PS`;
+      if (enCombate) nota = 'En combate';
+      else if (pk.vida === 0) nota = 'Debilitado';
+      else if (ESTADOS[pk.estado]) nota += `, ${ESTADOS[pk.estado].nombre.toLowerCase()}`;
+      info.append(crear('span', 'miembro-nota', nota));
+      b.append(img, info);
+      b.addEventListener('click', () => (forzado ? this.enviarReemplazo(l, i) : this.enviar(l, { tipo: 'cambiar', pokemon: i })));
+      lista.append(b);
+    });
+    this.panel.append(lista);
+    if (!forzado) this.panel.append(this.botonVolver(l));
+    lista.querySelector('button:not(:disabled)')?.focus();
+  }
+
+  panelMochila(l) {
+    const j = this.jugador(l);
+    const lista = crear('div', 'lista-objetos');
+    for (const o of j.mochila) {
+      const b = crear('button', 'objeto');
+      const alguien = j.equipo.some((pk) => OBJETIVO_OBJETO[o.clave]?.(pk));
+      b.disabled = o.cantidad === 0 || !alguien;
+      const cabeza = crear('span', 'objeto-cabeza');
+      cabeza.append(crear('strong', null, o.nombre), crear('span', 'cantidad', `x${o.cantidad}`));
+      b.append(cabeza, crear('span', 'objeto-desc', o.cantidad === 0 ? 'Ya no te quedan.' : alguien ? o.descripcion : 'Ningún Pokémon lo necesita ahora.'));
+      b.addEventListener('click', () => this.dibujarPanel('objetivo', l, { objeto: o }));
+      lista.append(b);
+    }
+    this.panel.append(lista, this.botonVolver(l));
+    lista.querySelector('button:not(:disabled)')?.focus();
+  }
+
+  panelObjetivo(l, objeto) {
+    const j = this.jugador(l);
+    this.texto.textContent = `¿En quién usarás ${objeto.nombre}?`;
+    const lista = crear('div', 'lista-equipo');
+    j.equipo.forEach((pk, i) => {
+      const b = crear('button', 'miembro');
+      b.disabled = !OBJETIVO_OBJETO[objeto.clave]?.(pk);
+      const img = crear('img'); img.src = this.equipos[l][i].sprites.frente; img.alt = '';
+      const info = crear('span', 'miembro-info');
+      info.append(crear('strong', null, pk.nombre),
+        crear('span', 'miembro-nota', pk.vida === 0 ? 'Debilitado' : `${pk.vida} / ${pk.vidaMax} PS`));
+      b.append(img, info);
+      b.addEventListener('click', () => this.enviar(l, { tipo: 'objeto', objeto: objeto.clave, pokemon: i }));
+      lista.append(b);
+    });
+    const volver = crear('button', 'boton enlace volver', 'Volver');
+    volver.addEventListener('click', () => this.dibujarPanel('mochila', l));
+    this.panel.append(lista, volver);
+    lista.querySelector('button:not(:disabled)')?.focus();
+  }
+
+  confirmarRendicion(l) {
+    this.cortina('¿Rendirte?', 'La batalla termina y gana tu rival.', [
+      { texto: 'Seguir luchando', principal: true, accion: () => this.dibujarPanel('menu', l) },
+      { texto: 'Sí, rendirme', accion: () => this.enviar(l, { tipo: 'rendirse' }) },
+    ]);
+  }
+
+  // =================================================================
+  // Comunicación con el servidor
+  // =================================================================
+  async enviar(lado, accion) {
+    this.dibujarPanel('espera');
+    try {
+      const r = await servidor.accion(this.id, { lado, ...accion });
+      await this.procesar(r);
+    } catch (err) {
+      this.mostrarFallo(err);
+    }
+  }
+
+  async enviarReemplazo(lado, indice) {
+    this.dibujarPanel('espera');
+    try {
+      const r = await servidor.reemplazo(this.id, lado, indice);
+      await this.procesar(r);
+    } catch (err) {
+      this.mostrarFallo(err);
+    }
+  }
+
+  async procesar(r) {
+    this.estado = r.estado;
+    await this.reproducir(r.eventos);
+    this.sincronizar();
+    this.siguientePaso();
+  }
+
+  async mostrarFallo(err) {
+    this.texto.textContent = err.message;
+    this.texto.classList.add('error');
+    // Puede que la batalla ya no exista (servidor reiniciado): se vuelve a pedir el estado.
+    try {
+      const r = await servidor.estado(this.id);
+      this.estado = r.estado;
+      this.sincronizar();
+      const l = [0, 1].find((x) => this.jugador(x).necesitaAccion || this.jugador(x).necesitaReemplazo);
+      if (l !== undefined) {
+        if (this.jugador(l).necesitaReemplazo) this.dibujarPanel('pokemon', l, { forzado: true });
+        else { this.dibujarPanel('menu', l); this.texto.textContent = err.message; this.texto.classList.add('error'); }
+      } else this.siguientePaso();
+    } catch {
+      this.cortina('Se perdió la batalla', `${err.message} Vuelve al inicio para empezar otra.`, [
+        { texto: 'Volver al inicio', principal: true, accion: () => this.alTerminar('inicio') },
+      ]);
+    }
+  }
+
+  // =================================================================
+  // Cortina (avisos a pantalla completa) y fin
+  // =================================================================
+  cortina(titulo, texto, botones) {
+    const c = $('#cortina');
+    $('#cortina-titulo').textContent = titulo;
+    $('#cortina-texto').textContent = texto;
+    const cont = $('#cortina-botones');
+    cont.replaceChildren();
+    for (const b of botones) {
+      const el = crear('button', `boton ${b.principal ? 'principal' : ''}`, b.texto);
+      el.addEventListener('click', () => { c.hidden = true; b.accion(); });
+      cont.append(el);
+    }
+    c.hidden = false;
+    cont.querySelector('button').focus();
+  }
+
+  mostrarFin() {
+    this.dibujarPanel('espera');
+    const g = this.estado.ganador;
+    const nombres = this.estado.jugadores.map((j) => j.nombre);
+    let titulo;
+    if (g === 2) titulo = '¡Empate!';
+    else if (this.esCPU()) titulo = g === 0 ? '¡Ganaste!' : 'Esta vez ganó el rival';
+    else titulo = `¡Ganó ${nombres[g]}!`;
+    const enPie = g === 0 || g === 1 ? this.jugador(g).equipo.filter((p) => p.vida > 0).length : 0;
+    const turnos = this.estado.turno === 1 ? '1 turno' : `${this.estado.turno} turnos`;
+    const texto = g === 2
+      ? `Los dos equipos cayeron en el turno ${this.estado.turno}.`
+      : `Combate de ${turnos}. ${nombres[g]} terminó con ${enPie} Pokémon en pie.`;
+    this.cortina(titulo, texto, [
+      { texto: 'Revancha', principal: true, accion: () => this.alTerminar('revancha') },
+      { texto: 'Cambiar equipos', accion: () => this.alTerminar('equipos') },
+      { texto: 'Volver al inicio', accion: () => this.alTerminar('inicio') },
+    ]);
+  }
+}
