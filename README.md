@@ -2,12 +2,14 @@
 
 Juego de batallas Pokémon por turnos. La lógica está hecha en **C++17 con programación orientada a objetos** y la interfaz es una página web que se abre en el navegador. Los Pokémon, sus estadísticas, movimientos y sprites vienen de la [PokeAPI](https://pokeapi.co).
 
-- Contra la CPU (fácil, normal o difícil) o dos jugadores en el mismo computador.
+- **Modo aventura**: escoges un inicial y vences a 8 líderes; tus Pokémon ganan experiencia, suben de nivel, aprenden movimientos y evolucionan. El progreso se guarda.
+- Contra la CPU (fácil, normal o difícil) o dos jugadores en el mismo computador. En dos jugadores el campo gira para que cada quien vea a su Pokémon de espaldas.
 - Equipos de 1 a 6 Pokémon reales (los 1025), con sus movimientos en español.
 - Tabla de tipos completa, STAB, golpes críticos, precisión, prioridad y velocidad.
 - Estados alterados: quemadura, parálisis, veneno, sueño y congelación.
 - Mochila con Superpoción, Hiperpoción, Revivir y Cura Total.
 - Cambio de Pokémon, Forcejeo sin PP, rendición e historial de partidas.
+- Gritos reales de cada Pokémon y efectos de sonido (con botón para silenciar), y Pokémon variocolor con probabilidad de 1 en 64.
 
 El proyecto empezó como un juego de consola. Esa versión, con sus errores corregidos, sigue en `version-consola/`.
 
@@ -44,7 +46,31 @@ Escoge la configuración **pruebas_motor** y dale a Run, o en la terminal:
 ./build/pruebas_motor
 ```
 
-Debe terminar con `902 comprobaciones correctas, 0 fallidas`. Simulan cientos de batallas completas contra las tres dificultades y revisan la tabla de tipos, las estadísticas, el daño, los objetos y las reglas.
+Debe terminar con `950 comprobaciones correctas, 0 fallidas`. Simulan cientos de batallas completas contra las tres dificultades y aventuras enteras, y revisan la tabla de tipos, las estadísticas, el daño, los objetos, la experiencia, la evolución y las reglas.
+
+## Modo aventura
+
+1. En el inicio escoge **Aventura** y escribe tu nombre: con ese nombre se guarda tu progreso.
+2. Escoge a tu compañero entre los tres iniciales (puedes ver los de cualquier generación). Empieza a nivel 8.
+3. Desafía a los líderes en orden. Cada uno usa Pokémon de su tipo, con más nivel, más Pokémon y mejor estrategia que el anterior:
+
+| Líder | Tipo | Nivel | Pokémon | Estrategia |
+| --- | --- | --- | --- | --- |
+| Selene | Roca | 7 | 2 | Fácil |
+| Marino | Agua | 12 | 2 | Fácil |
+| Teo | Eléctrico | 17 | 3 | Normal |
+| Flora | Planta | 22 | 3 | Normal |
+| Kira | Veneno | 28 | 4 | Normal |
+| Luna | Psíquico | 34 | 4 | Normal |
+| Ígor | Fuego | 40 | 5 | Difícil |
+| Dana | Dragón | 46 | 6 | Difícil |
+
+- **Experiencia**: cada rival debilitado da experiencia con la fórmula de los juegos. El que está peleando recibe toda y el resto del equipo la mitad.
+- **Movimientos**: al subir de nivel aprenden los movimientos reales de su especie para ese nivel (según la PokeAPI). Si ya saben cuatro, el nuevo reemplaza al más débil solo si es mejor. También puedes cambiarlos a mano con **Movimientos**.
+- **Evolución**: cuando llegan al nivel de su cadena de evolución real, evolucionan después del combate. Las que en los juegos son por piedra, intercambio o amistad se convierten en una evolución por nivel.
+- **Recompensa**: después de cada victoria puedes sumar uno de tres Pokémon al equipo (hasta 6).
+- **Si pierdes**: el equipo se cura, conserva la experiencia ganada y repites al mismo líder. Los Pokémon que van muy atrasados entrenan un poco para que nadie quede atascado.
+- El progreso se guarda en `aventuras.json` entre combates. Si cierras el juego en pleno combate, al volver estás como antes de ese combate.
 
 ## Cómo está organizado
 
@@ -67,6 +93,8 @@ El navegador busca los Pokémon en la PokeAPI y se los manda al servidor. El ser
 | Concepto | Dónde verlo |
 | --- | --- |
 | **Encapsulamiento** | `Pokemon`: la vida, el estado y los PP son privados. Solo cambian con `recibirDanio()`, `curar()` y `revivir()`, que no dejan vidas negativas ni curar por encima del máximo. `Movimiento` protege los PP igual. |
+| **Transferencia de propiedad** (`std::move`) | La `Aventura` es dueña del equipo entre combates. Al empezar un combate se lo *presta* a la `Batalla` con `std::move` y al terminar lo recupera con `Batalla::devolverEntrenador()`, que devuelve un `unique_ptr`. Nunca hay dos objetos creyéndose dueños de los mismos Pokémon. |
+| **Garantía fuerte ante excepciones** | `Pokemon::cambiarMovimientos()` arma la lista nueva completa antes de reemplazar la vieja: si un movimiento es inválido, el Pokémon queda exactamente como estaba. |
 | **Abstracción** (clases abstractas) | `EstadoAlterado`, `Objeto`, `Accion`, `Entrenador` y `EstrategiaIA` tienen métodos virtuales puros: no se pueden crear "en genérico", solo sus clases hijas. |
 | **Herencia** | `Quemadura`, `Paralisis`, `Veneno`, `Sueno` y `Congelacion` heredan de `EstadoAlterado`. `Pocion`, `Revivir` y `CuraTotal` de `Objeto`. `EntrenadorHumano` y `EntrenadorCPU` de `Entrenador`. `IAFacil`, `IANormal` e `IADificil` de `EstrategiaIA`. Las excepciones forman su propia jerarquía. |
 | **Polimorfismo** | La batalla llama `estado->puedeActuar()`, `estado->danioFinDeTurno()`, `objeto->usar()`, `accion->ejecutar()` o `entrenador->decidirAccion()` sin saber cuál clase concreta tiene. Cada una responde a su manera. |
@@ -76,6 +104,7 @@ El navegador busca los Pokémon en la PokeAPI y se los manda al servidor. El ser
 | **Sobrecarga** | `operator<<` para imprimir un `Pokemon`; `efectividad()` acepta un tipo o una lista de tipos. |
 | **Memoria con punteros inteligentes** | `std::unique_ptr` en todo el motor: no hay ni un `delete` manual. Las clases que no tiene sentido copiar (`Pokemon`, `Batalla`) prohíben la copia con `= delete`. |
 | **Patrones de diseño** | Estado (`EstadoAlterado`), Estrategia (`EstrategiaIA`), Comando (`Accion`) y Fábrica (`EstadoAlterado::crear`, `EstrategiaIA::crear`). |
+| **Constructor delegado y clases de utilidad** | `Aventura` tiene dos constructores y el de aventura nueva delega en el de aventura cargada, así la validación vive en un solo lugar. `Experiencia` y `CalculadoraDanio` solo tienen métodos `static`. |
 
 En la versión original cada tipo era una subclase (`PokemonFuego`, `PokemonAgua`). Con 18 tipos y Pokémon de dos tipos a la vez harían falta cientos de clases, y el tipo no cambia el comportamiento, solo un número en una tabla. Por eso ahora el tipo es un dato y la herencia se usa donde sí hay comportamiento distinto.
 
@@ -98,13 +127,23 @@ Todas las respuestas son JSON. Los errores vienen como `{"error": "mensaje", "ca
 | `POST /api/batallas/{id}/accion` | `{lado, tipo: "atacar", movimiento}`, `{lado, tipo: "cambiar", pokemon}`, `{lado, tipo: "objeto", objeto, pokemon}` o `{lado, tipo: "rendirse"}` | `{estado, eventos}` |
 | `POST /api/batallas/{id}/reemplazo` | `{lado, pokemon}` | `{estado, eventos}` |
 | `GET /api/historial` | | `{partidas, jugadores}` |
+| `GET /api/aventura?jugador=Cata` | | `{aventura}` (`null` si no hay ninguna guardada) |
+| `POST /api/aventura` | `{jugador, equipo: [inicial]}` | `201 {aventura}` |
+| `POST /api/aventura/combate` | `{jugador, rival: [...]}` | `201 {estado, eventos}`; al terminar, la respuesta de la última acción trae `resultado` y `aventura` |
+| `POST /api/aventura/evolucionar` | `{jugador, indice, pokemon}` | `{aventura}` |
+| `POST /api/aventura/movimientos` | `{jugador, indice, movimientos}` | `{aventura}` |
+| `POST /api/aventura/recompensa` | `{jugador, pokemon}` (o `pokemon: null` para rechazarla) | `{aventura}` |
+| `POST /api/aventura/primero` | `{jugador, indice}` | `{aventura}` |
+| `POST /api/aventura/abandonar` | `{jugador}` | `{aventura}` como estaba antes del combate |
 
-El servidor solo escucha en `127.0.0.1`, así que nadie de tu red puede conectarse. El historial se guarda en `partidas.json`, en la carpeta del proyecto.
+El servidor solo escucha en `127.0.0.1`, así que nadie de tu red puede conectarse. El historial se guarda en `partidas.json` y las aventuras en `aventuras.json`, en la carpeta del proyecto.
 
 ## Créditos
 
 - Datos y sprites: [PokeAPI](https://pokeapi.co) y su repositorio de sprites.
 - [cpp-httplib](https://github.com/yhirose/cpp-httplib) y [nlohmann/json](https://github.com/nlohmann/json), licencia MIT.
 - Tipografías Bricolage Grotesque y Atkinson Hyperlegible (Google Fonts, licencia OFL).
+- Los gritos se cargan desde la PokeAPI. Los efectos de sonido se generan en el navegador y sus melodías son propias de este proyecto.
+- Los líderes de la aventura son personajes originales.
 
 Pokémon y sus nombres son marcas de Nintendo, Game Freak y The Pokémon Company. Este es un proyecto personal sin fines comerciales.

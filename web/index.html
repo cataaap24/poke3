@@ -31,6 +31,10 @@
                   <input type="radio" name="modo" value="local">
                   <span><strong>Dos jugadores</strong><small>Se turnan el mismo teclado</small></span>
                 </label>
+                <label class="opcion opcion-ancha">
+                  <input type="radio" name="modo" value="aventura">
+                  <span><strong>Aventura</strong><small>Tu equipo sube de nivel y evoluciona mientras vences a 8 líderes</small></span>
+                </label>
               </div>
             </fieldset>
 
@@ -54,7 +58,7 @@
               </div>
             </fieldset>
 
-            <fieldset class="grupo">
+            <fieldset class="grupo" id="grupo-tamano">
               <legend>Pokémon por equipo</legend>
               <div class="segmentos" role="radiogroup">
                 <label><input type="radio" name="tamano" value="1"><span>1</span></label>
@@ -121,7 +125,7 @@
       <div class="batalla">
         <div class="barra-superior">
           <span class="turno" id="turno">Turno 1</span>
-          <button class="boton enlace" id="ver-registro" aria-expanded="false" aria-controls="registro">Registro</button>
+          <span class="barra-derecha"><button class="boton enlace" id="ver-registro" aria-expanded="false" aria-controls="registro">Registro</button></span>
         </div>
 
         <div class="campo-batalla" id="campo">
@@ -133,7 +137,8 @@
             </div>
             <div class="info-tipos"></div>
             <div class="vida"><span class="vida-etiqueta">PS</span><div class="vida-barra"><div class="vida-relleno"></div></div></div>
-            <div class="info-pie"><span class="info-estado"></span><span class="info-equipo"></span></div>
+            <div class="info-pie"><span class="info-estado"></span><span class="info-numeros"></span><span class="info-equipo"></span></div>
+            <div class="exp" aria-hidden="true"><div class="exp-relleno"></div></div>
           </div>
           <div class="puesto puesto-rival">
             <img class="sprite" id="sprite-1" alt="">
@@ -150,7 +155,8 @@
             </div>
             <div class="info-tipos"></div>
             <div class="vida"><span class="vida-etiqueta">PS</span><div class="vida-barra"><div class="vida-relleno"></div></div></div>
-            <div class="info-pie"><span class="info-estado"></span><span class="info-numeros"></span></div>
+            <div class="info-pie"><span class="info-estado"></span><span class="info-numeros"></span><span class="info-equipo"></span></div>
+            <div class="exp" aria-hidden="true"><div class="exp-relleno"></div></div>
           </div>
         </div>
 
@@ -176,6 +182,38 @@
       </div>
     </section>
 
+    <!-- ======================= AVENTURA: INICIAL ======================= -->
+    <section id="pantalla-inicial" class="pantalla" aria-labelledby="titulo-inicial">
+      <header class="cabecera">
+        <button class="boton enlace" data-ir="inicio">Volver</button>
+        <h2 id="titulo-inicial">Escoge a tu compañero</h2>
+        <p class="ayuda">Empieza a nivel 8 y te acompaña toda la aventura. Puedes ver los iniciales de otra generación.</p>
+      </header>
+      <div class="generaciones segmentos" id="generaciones" role="radiogroup" aria-label="Generación"></div>
+      <div class="iniciales" id="iniciales"></div>
+    </section>
+
+    <!-- ======================= AVENTURA: CENTRO ======================== -->
+    <section id="pantalla-aventura" class="pantalla" aria-labelledby="titulo-aventura">
+      <header class="cabecera cabecera-aventura">
+        <div class="cabecera-fila">
+          <button class="boton enlace" data-ir="inicio">Volver al inicio</button>
+          <span id="aventura-sonido"></span>
+        </div>
+        <h2 id="titulo-aventura">Aventura</h2>
+        <p class="ayuda" id="aventura-resumen"></p>
+      </header>
+      <ol class="ruta" id="ruta" aria-label="Líderes"></ol>
+      <div class="aventura-cuerpo">
+        <div class="reto" id="reto"></div>
+        <div class="equipo-aventura">
+          <h3>Tu equipo</h3>
+          <ol id="equipo-aventura" class="lista-aventura"></ol>
+          <button class="boton tenue" id="reiniciar-aventura">Empezar de nuevo</button>
+        </div>
+      </div>
+    </section>
+
     <!-- =========================== HISTORIAL =========================== -->
     <section id="pantalla-historial" class="pantalla" aria-labelledby="titulo-historial">
       <header class="cabecera">
@@ -197,6 +235,14 @@
       </div>
     </section>
   </main>
+
+  <div class="escena" id="escena" hidden>
+    <div class="escena-caja" role="dialog" aria-modal="true" aria-labelledby="escena-titulo">
+      <h2 id="escena-titulo"></h2>
+      <div id="escena-cuerpo"></div>
+      <div class="cortina-botones" id="escena-botones"></div>
+    </div>
+  </div>
 
   <div class="cargando" id="cargando" hidden role="status"><div class="cargando-caja"><span class="giro" aria-hidden="true"></span><p id="cargando-texto">Cargando…</p></div></div>
 

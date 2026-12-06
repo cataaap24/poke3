@@ -3,7 +3,8 @@
 // se arma lo que se le envía y se muestra lo que responde.
 
 import { servidor } from './api.js';
-import { listaPokemon, cargarPokemon, idAlAzar, paraServidor, MAX_ID } from './pokeapi.js';
+import { listaPokemon, cargarPokemon, idAlAzar, paraServidor, quizasVariocolor, MAX_ID } from './pokeapi.js';
+import { prepararAventura, abrirAventura, despuesDelCombate } from './aventura.js';
 import { TIPOS, chipTipo } from './tipos.js';
 import { VistaBatalla } from './batalla.js';
 import { $, crear, irA, conCarga, SPRITE, ARTE } from './ui.js';
@@ -30,9 +31,11 @@ function valorRadio(nombre) {
 }
 
 function actualizarFormInicio() {
-  const local = valorRadio('modo') === 'local';
-  $('#campo-nombre2').hidden = !local;
-  $('#grupo-dificultad').hidden = local;
+  const modo = valorRadio('modo');
+  $('#campo-nombre2').hidden = modo !== 'local';
+  $('#grupo-dificultad').hidden = modo !== 'cpu';
+  $('#grupo-tamano').hidden = modo === 'aventura';
+  $('#form-inicio button[type="submit"]').textContent = modo === 'aventura' ? 'Empezar o seguir mi aventura' : 'Armar equipos';
 }
 
 function llenarVitrina() {
@@ -48,6 +51,12 @@ function enviarInicio(e) {
   e.preventDefault();
   const modo = valorRadio('modo');
   const n1 = $('#nombre1').value.trim();
+  if (modo === 'aventura') {
+    if (!n1) return mostrarError($('#error-inicio'), 'Escribe tu nombre para guardar la aventura.');
+    mostrarError($('#error-inicio'), null);
+    abrirAventura(n1).catch((err) => mostrarError($('#error-inicio'), err.message));
+    return;
+  }
   const n2 = modo === 'local' ? $('#nombre2').value.trim() : 'Rival';
   if (!n1 || !n2) return mostrarError($('#error-inicio'), 'Escribe un nombre para cada jugador.');
   if (n1.toLowerCase() === n2.toLowerCase()) return mostrarError($('#error-inicio'), 'Los dos jugadores necesitan nombres distintos.');
@@ -198,7 +207,7 @@ function dibujarFicha() {
     const agregar = crear('button', 'boton principal', lleno ? 'Tu equipo ya está completo' : 'Agregar al equipo');
     agregar.disabled = lleno;
     agregar.addEventListener('click', () => {
-      equipoActual().push(app.ficha);
+      equipoActual().push(quizasVariocolor(app.ficha));
       app.ficha = null;
       dibujarFicha(); dibujarSlots();
       $('#busqueda').focus();
@@ -220,9 +229,10 @@ function dibujarSlots() {
       li.append(crear('span', null, 'Espacio libre'));
     } else {
       li.style.setProperty('--tipo', TIPOS[pk.tipos[0]].color);
-      const img = crear('img'); img.src = SPRITE(pk.id); img.alt = '';
+      const img = crear('img'); img.src = pk.variocolor ? pk.sprites.frente : SPRITE(pk.id); img.alt = '';
       const info = crear('div', 'slot-info');
       info.append(crear('strong', null, pk.nombre));
+      if (pk.variocolor) info.append(crear('span', 'variocolor', 'Variocolor'));
       const tipos = crear('div', 'tipos'); pk.tipos.forEach((t) => tipos.append(chipTipo(t)));
       info.append(tipos);
       const botones = crear('div', 'slot-botones');
@@ -255,7 +265,7 @@ async function agregarAlAzar() {
   mostrarError($('#error-equipo'), null);
   try {
     const pk = await conCarga('Buscando un Pokémon al azar…', () => cargarPokemon(idAlAzar()));
-    equipoActual().push(pk);
+    equipoActual().push(quizasVariocolor(pk));
     dibujarSlots(); dibujarFicha();
   } catch (err) {
     mostrarError($('#error-equipo'), err.message);
@@ -267,7 +277,7 @@ async function equipoCPU(tamano) {
   let intentos = 0;
   while (equipo.length < tamano && intentos++ < tamano * 3) {
     $('#cargando-texto').textContent = `El rival está armando su equipo (${equipo.length + 1} de ${tamano})…`;
-    try { equipo.push(await cargarPokemon(idAlAzar())); } catch (err) { if (intentos > tamano * 2) throw err; }
+    try { equipo.push(quizasVariocolor(await cargarPokemon(idAlAzar()))); } catch (err) { if (intentos > tamano * 2) throw err; }
   }
   if (equipo.length < tamano) throw new Error('No se pudo armar el equipo del rival. Revisa tu conexión.');
   return equipo;
@@ -287,7 +297,8 @@ async function equipoListo() {
 
 // --------------------------------------------------------------- batalla
 const vista = new VistaBatalla({
-  alTerminar: (accion) => {
+  alTerminar: (accion, datos) => {
+    if (accion === 'aventura') return despuesDelCombate(datos).catch((e) => alert(e.message));
     if (accion === 'revancha') return empezarBatalla().catch((e) => alert(e.message));
     if (accion === 'equipos') return abrirArmador(0);
     irA('inicio');
@@ -299,7 +310,7 @@ async function empezarBatalla() {
   const cuerpo = {
     modo,
     dificultad,
-    jugadores: [0, 1].map((l) => ({ nombre: nombres[l], equipo: app.equipos[l].map(paraServidor) })),
+    jugadores: [0, 1].map((l) => ({ nombre: nombres[l], equipo: app.equipos[l].map((pk) => paraServidor(pk)) })),
   };
   const respuesta = await conCarga('Preparando el campo…', () => servidor.crearBatalla(cuerpo));
   irA('batalla');
@@ -307,7 +318,7 @@ async function empezarBatalla() {
 }
 
 // ------------------------------------------------------------- historial
-const MODOS = { cpu: 'Contra la CPU', local: 'Dos jugadores' };
+const MODOS = { cpu: 'Contra la CPU', local: 'Dos jugadores', aventura: 'Aventura' };
 
 async function abrirHistorial() {
   try {
@@ -367,6 +378,7 @@ async function iniciar() {
     }
   });
   $('#al-azar').addEventListener('click', agregarAlAzar);
+  prepararAventura(vista);
   $('#equipo-listo').addEventListener('click', equipoListo);
 
   servidor.salud().catch(() => {

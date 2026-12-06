@@ -247,9 +247,11 @@ void Servidor::rutasAventura() {
 
     http_->Get("/api/aventura", [this, jugadorDe](const httplib::Request& req, httplib::Response& res) {
         responder(res, [&] {
+            const std::string jugador = jugadorDe(req, Json());
             std::lock_guard<std::mutex> candado(mutex_);
-            Aventura& a = aventuras_.obtener(jugadorDe(req, Json()));
-            enviarJson(res, {{"aventura", json::estadoAventura(a)}});
+            // Que no exista no es un error: es una jugadora nueva.
+            if (!aventuras_.existe(jugador)) return enviarJson(res, {{"aventura", nullptr}});
+            enviarJson(res, {{"aventura", json::estadoAventura(aventuras_.obtener(jugador))}});
         });
     });
 

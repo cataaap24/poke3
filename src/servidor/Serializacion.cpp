@@ -141,9 +141,10 @@ Json aJson(const Pokemon& p) {
     Json movs = Json::array();
     for (const auto& m : p.movimientos()) {
         const auto& d = m.datos();
-        movs.push_back({{"nombre", d.nombre}, {"tipo", claveDeTipo(d.tipo)}, {"categoria", claveCategoria(d.categoria)},
-                        {"poder", d.poder}, {"precision", d.precision}, {"prioridad", d.prioridad},
-                        {"pp", m.ppActual()}, {"ppMax", m.ppMaximo()}});
+        Json jm = movimientoAJson(d);  // datos completos: la interfaz puede reenviarlos
+        jm["pp"] = m.ppActual();
+        jm["ppMax"] = m.ppMaximo();
+        movs.push_back(jm);
     }
     const Estadisticas& s = p.stats();
     return {{"id", p.id()},

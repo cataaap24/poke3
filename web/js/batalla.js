@@ -8,6 +8,7 @@
 import { servidor } from './api.js';
 import { TIPOS, ESTADOS, efectividad, textoEfectividad, chipTipo } from './tipos.js';
 import { $, crear, movimientoReducido } from './ui.js';
+import { sonido, botonSonido } from './sonido.js';
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -32,6 +33,7 @@ export class VistaBatalla {
         this.saltar = true;
       }
     });
+    $('#ver-registro').before(botonSonido());
     $('#ver-registro').addEventListener('click', () => {
       const r = $('#registro');
       r.hidden = !r.hidden;
@@ -43,11 +45,20 @@ export class VistaBatalla {
   // =================================================================
   // Inicio
   // =================================================================
-  async comenzar(respuesta, equipos) {
+  // opciones.aventura = true en el modo aventura (barra de experiencia y
+  // final distinto).
+  async comenzar(respuesta, equipos, opciones = {}) {
     this.equipos = equipos;
     this.estado = respuesta.estado;
+    this.aventura = Boolean(opciones.aventura);
+    this.resultado = null;
+    this.estadoAventura = null;
+    this.niveles = [0, 1].map((l) => this.estado.jugadores[l].equipo.map((p) => p.nivel));
+    this.progresos = [0, 1].map((l) => this.estado.jugadores[l].equipo.map((p) => p.progreso ?? 0));
+    $('#campo').classList.toggle('con-experiencia', this.aventura);
     this.id = this.estado.id;
     this.ultimoActor = undefined;
+    this.abajo = 0;
     this.vista = [0, 1].map(() => ({ indice: -1, vida: 0, vidaMax: 1, estado: 'none' }));
     this.estados = [0, 1].map((l) => this.estado.jugadores[l].equipo.map(() => 'none'));
     this.caidos = [new Set(), new Set()];
@@ -56,16 +67,22 @@ export class VistaBatalla {
     $('#cortina').hidden = true;
     $('#turno').textContent = 'Comienza el combate';
     for (const l of [0, 1]) {
-      const s = $(`#sprite-${l}`);
+      const s = this.sprite(l);
       s.style.visibility = 'hidden';
       s.getAnimations().forEach((a) => a.cancel());
-      $(`#info-${l}`).classList.add('oculta');
+      this.caja(l).classList.add('oculta');
     }
     this.dibujarPanel('espera');
     await this.reproducir(respuesta.eventos);
     this.sincronizar();
     this.siguientePaso();
   }
+
+  // El lado que se ve abajo (de espaldas) es "abajo". Contra la CPU siempre
+  // es el jugador 1; en dos jugadores cambia al de quien le toca escoger.
+  pos(l) { return l === this.abajo ? 0 : 1; }
+  sprite(l) { return $(`#sprite-${this.pos(l)}`); }
+  caja(l) { return $(`#info-${this.pos(l)}`); }
 
   jugador(l) { return this.estado.jugadores[l]; }
   datos(l, i) { return this.estado.jugadores[l].equipo[i]; }
@@ -93,15 +110,22 @@ export class VistaBatalla {
         this.vista[e.lado] = { indice: e.indice, vida: e.vida, vidaMax: e.vidaMax, estado: this.estados[e.lado][e.indice] };
         this.ponerSprite(e.lado);
         this.actualizarInfo(e.lado, false);
-        await Promise.all([this.animEntrar(e.lado), this.decir(e.texto)]);
+        {
+          const pk = this.equipos[e.lado][e.indice];
+          sonido.grito(pk?.grito);
+          const entrada = this.animEntrar(e.lado).then(() => (pk?.variocolor ? this.animVariocolor(e.lado) : null));
+          await Promise.all([entrada, this.decir(e.texto)]);
+        }
         return;
       case 'ataque':
         await this.decir(e.texto, 250);
+        sonido.efecto('ataque');
         await this.animAtaque(e.lado, e.tipoMovimiento);
         return;
       case 'danio': {
         const v = this.vista[e.lado];
         v.vida = e.vida;
+        sonido.efecto(e.efectividad > 1 ? 'superEficaz' : e.efectividad < 1 ? 'pocoEficaz' : 'golpe');
         const golpe = this.animGolpe(e.lado, e.efectividad > 1 || e.critico);
         this.actualizarInfo(e.lado, true);
         await golpe;
@@ -116,6 +140,7 @@ export class VistaBatalla {
           this.actualizarInfo(e.lado, true);
           this.animBrillo(e.lado, '#5fd38d');
         }
+        sonido.efecto('curar');
         this.dibujarPuntos(e.lado);
         await this.decir(e.texto);
         return;
@@ -126,16 +151,51 @@ export class VistaBatalla {
           this.actualizarInfo(e.lado, false);
           if (ESTADOS[e.detalle]) this.animBrillo(e.lado, ESTADOS[e.detalle].color);
         }
+        if (ESTADOS[e.detalle]) sonido.efecto('estado');
         await this.decir(e.texto);
         return;
       case 'debilitado':
         this.caidos[e.lado].add(e.indice);
         this.dibujarPuntos(e.lado);
+        sonido.grito(this.equipos[e.lado][e.indice]?.grito, 0.75);
+        sonido.efecto('debilitado');
         await Promise.all([this.animCaer(e.lado), this.decir(e.texto)]);
         return;
-      case 'fin':
+      case 'experiencia':
+        if (this.vista[e.lado].indice === e.indice) {
+          sonido.efecto('experiencia');
+          await Promise.all([this.llenarExperiencia(e.lado, e.progreso), this.decir(e.texto)]);
+        } else {
+          await this.decir(e.texto, 350);
+        }
+        this.progresos[e.lado][e.indice] = e.progreso;
+        return;
+      case 'nivel':
+        this.niveles[e.lado][e.indice] = e.nivel;
+        this.progresos[e.lado][e.indice] = e.progreso;
+        sonido.efecto('nivel');
+        if (this.vista[e.lado].indice === e.indice) {
+          this.vista[e.lado].vida = e.vida;
+          this.vista[e.lado].vidaMax = e.vidaMax;
+          this.actualizarInfo(e.lado, true);
+          this.animBrillo(e.lado, '#FFC93C');
+          const relleno = this.caja(e.lado).querySelector('.exp-relleno');
+          if (relleno) { relleno.classList.add('sin-transicion'); relleno.style.width = '0%'; void relleno.offsetWidth; }
+          await Promise.all([this.llenarExperiencia(e.lado, e.progreso), this.decir(e.texto, 900)]);
+        } else {
+          await this.decir(e.texto, 700);
+        }
+        return;
+      case 'fallo':
+        sonido.efecto('fallo');
+        await this.decir(e.texto);
+        return;
+      case 'fin': {
+        const gane = this.esCPU() ? e.lado === 0 : e.lado !== 2;
+        sonido.efecto(gane ? 'victoria' : 'derrota');
         await this.decir(e.texto, 900);
         return;
+      }
       default: // inicio, mensaje, fallo, objeto
         await this.decir(e.texto);
     }
@@ -176,8 +236,8 @@ export class VistaBatalla {
   ponerSprite(l) {
     const v = this.vista[l];
     const pk = this.equipos[l][v.indice];
-    const img = $(`#sprite-${l}`);
-    const src = l === 0 ? pk.sprites.espalda : pk.sprites.frente;
+    const img = this.sprite(l);
+    const src = this.pos(l) === 0 ? pk.sprites.espalda : pk.sprites.frente;
     img.src = src;
     img.alt = pk.nombre;
     img.classList.toggle('arte', src === pk.sprites.arte);
@@ -188,10 +248,15 @@ export class VistaBatalla {
     const v = this.vista[l];
     if (v.indice < 0) return;
     const d = this.datos(l, v.indice);
-    const caja = $(`#info-${l}`);
+    const caja = this.caja(l);
     caja.classList.remove('oculta');
     caja.querySelector('.info-nombre').textContent = d.nombre;
-    caja.querySelector('.info-nivel').textContent = `Nv. ${d.nivel}`;
+    caja.querySelector('.info-nivel').textContent = `Nv. ${this.niveles?.[l]?.[v.indice] ?? d.nivel}`;
+    const exp = caja.querySelector('.exp-relleno');
+    if (exp) {
+      exp.classList.add('sin-transicion');
+      exp.style.width = `${Math.round((this.progresos?.[l]?.[v.indice] ?? 0) * 100)}%`;
+    }
     const tipos = caja.querySelector('.info-tipos');
     tipos.replaceChildren(...d.tipos.map(chipTipo));
     const fraccion = Math.max(0, v.vida / v.vidaMax);
@@ -210,9 +275,18 @@ export class VistaBatalla {
     this.dibujarPuntos(l);
   }
 
+  // Llena la barra de experiencia hasta 'progreso' (0..1).
+  async llenarExperiencia(l, progreso) {
+    const relleno = this.caja(l).querySelector('.exp-relleno');
+    if (!relleno || !this.aventura) return;
+    relleno.classList.remove('sin-transicion');
+    relleno.style.width = `${Math.round(progreso * 100)}%`;
+    await esperar(movimientoReducido() ? 0 : 750);
+  }
+
   // Un punto por cada Pokémon del equipo: lleno si sigue en pie.
   dibujarPuntos(l) {
-    const cont = $(`#info-${l} .info-equipo`);
+    const cont = this.caja(l).querySelector('.info-equipo');
     if (!cont) return;
     const total = this.jugador(l).equipo.length;
     cont.replaceChildren();
@@ -229,12 +303,14 @@ export class VistaBatalla {
       const p = j.equipo[j.activo];
       j.equipo.forEach((pk, i) => {
         this.estados[l][i] = pk.estado;
+        if (this.niveles) this.niveles[l][i] = pk.nivel;
+        if (this.progresos) this.progresos[l][i] = pk.progreso ?? 0;
         if (pk.vida === 0) this.caidos[l].add(i); else this.caidos[l].delete(i);
       });
       const cambio = this.vista[l].indice !== j.activo;
       this.vista[l] = { indice: j.activo, vida: p.vida, vidaMax: p.vidaMax, estado: p.estado };
       if (cambio) this.ponerSprite(l);
-      $(`#sprite-${l}`).style.visibility = p.vida > 0 ? 'visible' : 'hidden';
+      this.sprite(l).style.visibility = p.vida > 0 ? 'visible' : 'hidden';
       this.actualizarInfo(l, false);
     }
   }
@@ -248,7 +324,7 @@ export class VistaBatalla {
   }
 
   animEntrar(l) {
-    const img = $(`#sprite-${l}`);
+    const img = this.sprite(l);
     return this.animar(img, [
       { transform: 'scale(0.2)', opacity: 0, filter: 'brightness(3)' },
       { transform: 'scale(1)', opacity: 1, filter: 'brightness(1)' },
@@ -256,12 +332,13 @@ export class VistaBatalla {
   }
 
   async animAtaque(l, tipo) {
-    const img = $(`#sprite-${l}`);
-    const dx = l === 0 ? 46 : -46;
-    const dy = l === 0 ? -26 : 18;
+    const img = this.sprite(l);
+    const abajo = this.pos(l) === 0;
+    const dx = abajo ? 46 : -46;
+    const dy = abajo ? -26 : 18;
     const destello = $('#destello');
     destello.style.setProperty('--tipo', (TIPOS[tipo] ?? TIPOS.none).color);
-    destello.dataset.objetivo = String(1 - l);
+    destello.dataset.objetivo = String(this.pos(1 - l));
     await this.animar(img, [
       { transform: 'translate(0, 0)' },
       { transform: `translate(${dx}px, ${dy}px)`, offset: 0.45 },
@@ -271,7 +348,7 @@ export class VistaBatalla {
   }
 
   animGolpe(l, fuerte) {
-    const img = $(`#sprite-${l}`);
+    const img = this.sprite(l);
     const parpadeo = this.animar(img, [{ opacity: 1 }, { opacity: 0.1 }, { opacity: 1 }, { opacity: 0.1 }, { opacity: 1 }],
       { duration: 420 });
     if (!fuerte) return parpadeo;
@@ -282,8 +359,23 @@ export class VistaBatalla {
     return Promise.all([parpadeo, temblor]);
   }
 
+  // Destellos de estrellas alrededor de un Pokémon variocolor.
+  async animVariocolor(l) {
+    sonido.efecto('brillo');
+    const puesto = this.sprite(l).parentElement;
+    for (let i = 0; i < 6; i++) {
+      const estrella = crear('span', 'estrella');
+      estrella.style.left = `${20 + Math.random() * 60}%`;
+      estrella.style.top = `${10 + Math.random() * 50}%`;
+      estrella.style.animationDelay = `${i * 70}ms`;
+      puesto.append(estrella);
+      setTimeout(() => estrella.remove(), 1200);
+    }
+    await esperar(movimientoReducido() ? 0 : 600);
+  }
+
   animBrillo(l, color) {
-    const img = $(`#sprite-${l}`);
+    const img = this.sprite(l);
     return this.animar(img, [
       { filter: 'drop-shadow(0 0 0 transparent)' },
       { filter: `drop-shadow(0 0 14px ${color}) brightness(1.25)` },
@@ -292,7 +384,7 @@ export class VistaBatalla {
   }
 
   async animCaer(l) {
-    const img = $(`#sprite-${l}`);
+    const img = this.sprite(l);
     await this.animar(img, [
       { transform: 'translateY(0)', opacity: 1 },
       { transform: 'translateY(60px)', opacity: 0 },
@@ -324,8 +416,38 @@ export class VistaBatalla {
     const nombre = this.jugador(l).nombre;
     this.dibujarPanel('espera');
     this.cortina(`Turno de ${nombre}`, `Pásale el teclado a ${nombre}. Así nadie ve lo que escoge el otro.`, [
-      { texto: `Soy ${nombre}, continuar`, principal: true, accion: mostrar },
+      { texto: `Soy ${nombre}, continuar`, principal: true, accion: async () => { await this.girarA(l); mostrar(); } },
     ]);
+  }
+
+  // Gira el campo para que el jugador 'l' vea a su Pokémon abajo.
+  async girarA(l) {
+    if (this.abajo === l) return;
+    const reducido = movimientoReducido();
+    if (!reducido) {
+      await this.campo.animate(
+        [{ transform: 'perspective(1400px) rotateY(0deg)' }, { transform: 'perspective(1400px) rotateY(90deg)' }],
+        { duration: 260, easing: 'ease-in' },
+      ).finished;
+    }
+    this.abajo = l;
+    this.redibujarLados();
+    if (!reducido) {
+      await this.campo.animate(
+        [{ transform: 'perspective(1400px) rotateY(-90deg)' }, { transform: 'perspective(1400px) rotateY(0deg)' }],
+        { duration: 300, easing: 'ease-out' },
+      ).finished;
+    }
+  }
+
+  redibujarLados() {
+    for (const l of [0, 1]) {
+      const v = this.vista[l];
+      if (v.indice < 0) continue;
+      this.ponerSprite(l);
+      this.sprite(l).style.visibility = v.vida > 0 ? 'visible' : 'hidden';
+      this.actualizarInfo(l, false);
+    }
   }
 
   pregunta(l) {
@@ -513,6 +635,7 @@ export class VistaBatalla {
 
   async procesar(r) {
     this.estado = r.estado;
+    if (r.resultado) { this.resultado = r.resultado; this.estadoAventura = r.aventura; }
     await this.reproducir(r.eventos);
     this.sincronizar();
     this.siguientePaso();
@@ -558,6 +681,15 @@ export class VistaBatalla {
 
   mostrarFin() {
     this.dibujarPanel('espera');
+    if (this.aventura) {
+      const gane = this.estado.ganador === 0;
+      const lider = this.jugador(1).nombre;
+      this.cortina(gane ? `¡Venciste a ${lider}!` : `${lider} ganó esta vez`,
+        gane ? 'Tu equipo se recupera en el Centro Pokémon antes del siguiente reto.'
+          : 'Tu equipo se recupera y conserva la experiencia que ganó. Puedes volver a intentarlo.',
+        [{ texto: 'Continuar', principal: true, accion: () => this.alTerminar('aventura', { resultado: this.resultado, aventura: this.estadoAventura }) }]);
+      return;
+    }
     const g = this.estado.ganador;
     const nombres = this.estado.jugadores.map((j) => j.nombre);
     let titulo;

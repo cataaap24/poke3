@@ -476,6 +476,8 @@ input:focus-visible, select:focus-visible { border-color: var(--foco); outline-o
   font-variant-numeric: tabular-nums;
 }
 .info-equipo { display: flex; gap: 4px; margin-left: auto; }
+.info-rival .info-numeros { display: none; }
+.info-mia .info-equipo { margin-left: 0.6rem; }
 .punto { width: 10px; height: 10px; border-radius: 50%; background: var(--tinta); }
 .punto.caido { background: transparent; box-shadow: inset 0 0 0 2px var(--pizarra); opacity: 0.6; }
 
@@ -629,6 +631,245 @@ input:focus-visible, select:focus-visible { border-color: var(--foco); outline-o
 .partida-equipo > span { min-width: 7rem; font-weight: 700; }
 .partida-equipo img { width: 44px; height: 44px; image-rendering: pixelated; }
 .partida-equipo img.caido { filter: grayscale(1); opacity: 0.45; }
+
+
+/* ============================================================ AVENTURA */
+:root { --exp: #3D7EF0; }
+
+.opcion-ancha { grid-column: 1 / -1; }
+.barra-derecha { display: flex; gap: 1.2rem; align-items: center; }
+.cabecera-fila { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.variocolor {
+  display: inline-block;
+  padding: 0 0.4rem;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #FFE27A, #FFC93C);
+  color: var(--tinta);
+  font-family: var(--display);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+/* Experiencia dentro del combate: solo en la caja de abajo y solo en aventura */
+.info .exp { display: none; height: 5px; border-radius: 999px; background: #E1E5E8; overflow: hidden; }
+#campo.con-experiencia .info-mia .exp { display: block; }
+.exp-relleno {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--exp);
+  transition: width 0.7s ease-out;
+}
+.exp-relleno.sin-transicion { transition: none; }
+
+.estrella {
+  position: absolute;
+  z-index: 5;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  background: #FFE27A;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  animation: destellar 0.9s ease-out both;
+}
+@keyframes destellar {
+  0% { transform: scale(0) rotate(0); opacity: 0; }
+  40% { transform: scale(1.3) rotate(45deg); opacity: 1; }
+  100% { transform: scale(0.2) rotate(90deg); opacity: 0; }
+}
+
+/* Ruta de líderes */
+.ruta {
+  list-style: none;
+  margin: 0 0 1.6rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(92px, 1fr));
+  gap: 0.4rem;
+  overflow-x: auto;
+  position: relative;
+}
+.parada {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  text-align: center;
+  position: relative;
+  padding-bottom: 0.2rem;
+}
+/* Línea que une las paradas */
+.parada:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 21px;
+  left: calc(50% + 24px);
+  right: calc(-50% + 24px);
+  height: 3px;
+  border-radius: 2px;
+  background: var(--linea);
+}
+.parada.vencida:not(:last-child)::after { background: var(--tinta); }
+.medalla {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid var(--linea);
+  background: var(--blanco);
+  color: var(--pizarra);
+  font-family: var(--display);
+  font-weight: 800;
+}
+.parada.vencida .medalla { background: var(--tipo); border-color: var(--tinta); color: var(--tinta); }
+.parada.actual .medalla { border-color: var(--tinta); box-shadow: 0 0 0 4px var(--sol); color: var(--tinta); }
+.parada-info { display: grid; line-height: 1.25; }
+.parada-info strong { font-family: var(--display); }
+.parada-info span { font-size: var(--t-1); color: var(--pizarra); }
+.parada:not(.vencida):not(.actual) .parada-info strong { color: var(--pizarra); }
+
+.aventura-cuerpo { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); gap: 1.6rem; align-items: start; }
+
+.reto {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 0 1.6rem 1.6rem;
+  border: 2px solid var(--tinta);
+  border-radius: 24px;
+  background: var(--blanco);
+  overflow: hidden;
+}
+.reto-cabeza {
+  justify-self: stretch;
+  margin: 0 -1.6rem 0.4rem;
+  padding: 1.4rem 1.6rem 1.1rem;
+  background: color-mix(in srgb, var(--tipo, #ddd) 32%, white);
+  display: grid;
+  gap: 0.3rem;
+}
+.reto p { margin: 0; }
+.reto-etiqueta { color: var(--pizarra); font-family: var(--display); font-weight: 650; }
+.reto-lider { font-size: clamp(2.4rem, 6vw, 3.6rem); font-weight: 800; letter-spacing: -0.035em; line-height: 0.95; }
+.reto-titulo { font-family: var(--display); font-weight: 650; }
+.reto-datos { color: var(--pizarra); margin-bottom: 0.6rem !important; }
+
+.equipo-aventura { display: grid; gap: 0.8rem; justify-items: start; }
+.lista-aventura { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; width: 100%; }
+.miembro-aventura {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.6rem 0.9rem 0.6rem 0.4rem;
+  border: 1px solid var(--linea);
+  border-left: 6px solid var(--tipo, var(--linea));
+  border-radius: 16px;
+  background: var(--blanco);
+}
+.miembro-aventura img { width: 72px; height: 72px; object-fit: contain; image-rendering: pixelated; }
+.miembro-aventura-info { display: grid; gap: 0.3rem; min-width: 0; }
+.linea-nombre { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.linea-nombre strong { font-family: var(--display); font-size: var(--t1); }
+.linea-nombre .nivel { font-family: var(--display); font-weight: 700; color: var(--pizarra); }
+.exp-barra { height: 6px; border-radius: 999px; background: #E1E5E8; overflow: hidden; max-width: 260px; }
+.nota-evo { font-size: var(--t-1); color: var(--pizarra); }
+.movs-mini { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.movs-mini li {
+  padding: 0 0.45rem;
+  border-radius: 6px;
+  border-left: 4px solid var(--tipo);
+  background: var(--tiza);
+  font-size: var(--t-1);
+}
+.miembro-aventura-acciones { display: grid; justify-items: end; gap: 0.2rem; text-align: right; }
+.miembro-aventura-acciones .boton.enlace { font-size: var(--t-1); }
+.primero { font-family: var(--display); font-weight: 700; font-size: var(--t-1); }
+
+/* Elección del inicial */
+.generaciones { margin-bottom: 1.4rem; flex-wrap: wrap; }
+.iniciales { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; }
+.inicial {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1.2rem 1rem 1.4rem;
+  border: 2px solid var(--tinta);
+  border-radius: 24px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tipo) 30%, white) 0 58%, var(--blanco) 58%);
+  text-align: center;
+}
+.inicial img { width: min(190px, 100%); aspect-ratio: 1; object-fit: contain; }
+.inicial h3 { font-size: var(--t3); font-weight: 800; }
+
+/* Escenas: entrenamiento, evolución, recompensa */
+.escena {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(35, 40, 56, 0.6);
+  backdrop-filter: blur(3px);
+}
+.escena-caja {
+  width: min(640px, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 1.8rem;
+  border: 2px solid var(--tinta);
+  border-radius: 24px;
+  background: var(--blanco);
+  display: grid;
+  gap: 1rem;
+}
+.escena-caja h2 { font-size: var(--t3); font-weight: 800; letter-spacing: -0.02em; }
+.escena-caja p { margin: 0; }
+.lista-escena { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; }
+.escena-evolucion { background: rgba(20, 22, 34, 0.86); }
+.escena-evolucion .escena-caja { text-align: center; justify-items: center; }
+.escena-evolucion #escena-cuerpo { display: grid; justify-items: center; gap: 1rem; }
+.evo-escenario {
+  display: grid;
+  place-items: center;
+  width: min(320px, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #FFF6D6 0 30%, #DCEFF7 70%);
+}
+.evo-sprite { width: 62%; height: 62%; object-fit: contain; image-rendering: pixelated; transition: filter 0.15s; }
+.evo-sprite.silueta { filter: brightness(0) invert(1) drop-shadow(0 0 12px #fff); }
+.evo-texto { font-size: var(--t1); max-width: 34ch; }
+
+.recompensas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; }
+.recompensa {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 0.8rem 0.6rem 1rem;
+  border: 2px solid var(--linea);
+  border-radius: 18px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tipo) 24%, white) 0 55%, var(--blanco) 55%);
+  cursor: pointer;
+}
+.recompensa:hover { border-color: var(--tinta); }
+.recompensa img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.recompensa strong { font-family: var(--display); font-size: var(--t1); }
+.salon { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
+.salon img { width: 80px; height: 80px; image-rendering: pixelated; }
+.editor-movs { display: grid; gap: 0.6rem; }
+
+@media (max-width: 760px) {
+  .aventura-cuerpo { grid-template-columns: 1fr; }
+  .iniciales, .recompensas { grid-template-columns: 1fr; }
+  .inicial img { width: 140px; }
+  .recompensa { grid-template-columns: 80px 1fr; justify-items: start; text-align: left; }
+  .recompensa img { width: 80px; grid-row: span 3; }
+  .miembro-aventura { grid-template-columns: 56px minmax(0, 1fr); }
+  .miembro-aventura img { width: 56px; height: 56px; }
+  .miembro-aventura-acciones { grid-column: 1 / -1; display: flex; justify-content: flex-start; gap: 1rem; }
+}
 
 /* ============================================================ RESPONSIVO */
 @media (max-width: 1000px) {

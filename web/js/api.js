@@ -23,4 +23,14 @@ export const servidor = {
   accion: (id, accion) => pedir('POST', `/api/batallas/${id}/accion`, accion),
   reemplazo: (id, lado, pokemon) => pedir('POST', `/api/batallas/${id}/reemplazo`, { lado, pokemon }),
   historial: () => pedir('GET', '/api/historial'),
+  aventura: {
+    obtener: (jugador) => pedir('GET', `/api/aventura?jugador=${encodeURIComponent(jugador)}`),
+    crear: (jugador, equipo) => pedir('POST', '/api/aventura', { jugador, equipo }),
+    combate: (jugador, rival) => pedir('POST', '/api/aventura/combate', { jugador, rival }),
+    evolucionar: (jugador, indice, pokemon) => pedir('POST', '/api/aventura/evolucionar', { jugador, indice, pokemon }),
+    movimientos: (jugador, indice, movimientos) => pedir('POST', '/api/aventura/movimientos', { jugador, indice, movimientos }),
+    recompensa: (jugador, pokemon) => pedir('POST', '/api/aventura/recompensa', { jugador, pokemon }),
+    primero: (jugador, indice) => pedir('POST', '/api/aventura/primero', { jugador, indice }),
+    abandonar: (jugador) => pedir('POST', '/api/aventura/abandonar', { jugador }),
+  },
 };
