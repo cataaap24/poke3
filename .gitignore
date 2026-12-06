@@ -13,3 +13,4 @@ build/
 partidas.json
 aventuras.json
 *.tmp
+web/motor/

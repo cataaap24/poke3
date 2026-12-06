@@ -1,52 +1,58 @@
 # Poke3
 
-Juego de batallas Pokémon por turnos. La lógica está hecha en **C++17 con programación orientada a objetos** y la interfaz es una página web que se abre en el navegador. Los Pokémon, sus estadísticas, movimientos y sprites vienen de la [PokeAPI](https://pokeapi.co).
+Juego de batallas Pokémon por turnos con **toda la lógica en C++17 y programación orientada a objetos**. Los Pokémon, sus estadísticas, movimientos, evoluciones, sprites y gritos vienen de la [PokeAPI](https://pokeapi.co).
 
-- **Modo aventura**: escoges un inicial y vences a 8 líderes; tus Pokémon ganan experiencia, suben de nivel, aprenden movimientos y evolucionan. El progreso se guarda.
-- Contra la CPU (fácil, normal o difícil) o dos jugadores en el mismo computador. En dos jugadores el campo gira para que cada quien vea a su Pokémon de espaldas.
+**[Jugar en línea](https://cataaap24.github.io/poke3/)**: el motor C++ compilado a WebAssembly corre dentro de tu navegador.
+
+![Batalla: Gengar usa Bola Sombra y el destello del tipo Fantasma cae sobre el rival](docs/capturas/batalla.png)
+
+Empezó como un proyecto de clase en consola. Esa versión, con sus errores corregidos, sigue en [`version-consola/`](version-consola/main.cpp).
+
+## Qué tiene
+
+- **Modo aventura**: escoges un inicial y vences a 8 líderes; tus Pokémon ganan experiencia, suben de nivel, aprenden movimientos y evolucionan con sus cadenas de evolución reales. El progreso se guarda.
+- **Contra la CPU** en tres dificultades, o **dos jugadores** en el mismo computador. En dos jugadores el campo gira para que cada quien vea a su Pokémon de espaldas.
 - Equipos de 1 a 6 Pokémon reales (los 1025), con sus movimientos en español.
 - Tabla de tipos completa, STAB, golpes críticos, precisión, prioridad y velocidad.
 - Estados alterados: quemadura, parálisis, veneno, sueño y congelación.
 - Mochila con Superpoción, Hiperpoción, Revivir y Cura Total.
-- Cambio de Pokémon, Forcejeo sin PP, rendición e historial de partidas.
-- Gritos reales de cada Pokémon y efectos de sonido (con botón para silenciar), y Pokémon variocolor con probabilidad de 1 en 64.
+- Gritos reales de cada Pokémon, efectos de sonido y Pokémon variocolor (1 en 64).
+- Historial de partidas con victorias por jugador.
 
-El proyecto empezó como un juego de consola. Esa versión, con sus errores corregidos, sigue en `version-consola/`.
+## Capturas
 
-## Cómo jugar (CLion en Windows)
-
-1. Abre la carpeta del proyecto en CLion (**File > Open** y escoge la carpeta `poke3`).
-2. CLion detecta el `CMakeLists.txt` solo. Si pregunta por el toolchain, usa el **MinGW** que trae CLion.
-3. Arriba a la derecha, en la lista de configuraciones, escoge **poke3** y dale a **Run** (el triángulo verde).
-4. Se abre el navegador en `http://localhost:8080`. Si no se abre solo, copia esa dirección.
-5. Para apagar el juego, detén el programa en CLion (cuadrado rojo).
-
-Necesitas internet mientras juegas: la página descarga los Pokémon de la PokeAPI. Lo que ya descargaste queda guardado en el navegador y la segunda vez carga más rápido.
-
-Opciones del ejecutable (en CLion: **Edit Configurations > Program arguments**):
-
-| Opción | Para qué sirve |
+| | |
 | --- | --- |
-| `--puerto 9000` | Empezar en otro puerto. Si está ocupado, el juego prueba con los 9 siguientes (igual que con el 8080) |
+| ![Pantalla de inicio con los modos de juego](docs/capturas/inicio.png) | ![Armado del equipo con la ficha de Garchomp](docs/capturas/equipo.png) |
+| Inicio: tres modos de juego. | Armar el equipo: estadísticas y movimientos reales de la PokeAPI. |
+| ![Movimientos con su tipo, poder, PP y pista de efectividad](docs/capturas/movimientos.png) | ![Dos jugadores: el campo girado para el segundo jugador](docs/capturas/dos-jugadores.png) |
+| Cada movimiento dice su tipo, poder, PP y si es eficaz contra el rival. | Dos jugadores: le toca a Beto y el campo gira hacia su lado. |
+| ![Mapa de la aventura con los 8 líderes y el equipo](docs/capturas/aventura.png) | ![Torchic evolucionando en Combusken](docs/capturas/evolucion.png) |
+| Aventura: líderes por tipo, equipo con nivel y experiencia. | Evolución real: Torchic evoluciona en Combusken y aprende Lanzallamas. |
+| ![Elegir un Pokémon nuevo para el equipo](docs/capturas/recompensa.png) | ![La batalla en un celular](docs/capturas/movil.png) |
+| Después de cada victoria se une un Pokémon nuevo (este Luxio salió variocolor). | También se juega en el celular. |
+
+## Jugar en tu computador (CLion)
+
+1. Clona el repositorio y ábrelo en CLion (**File > Open**, carpeta `poke3`).
+2. CLion detecta el `CMakeLists.txt` solo. Si pregunta por el toolchain, usa el **MinGW** que trae CLion.
+3. Escoge la configuración **poke3** y dale a **Run**.
+4. Se abre el navegador en `http://localhost:8080`. Si no se abre solo, copia esa dirección.
+
+Necesitas internet mientras juegas, porque los Pokémon se descargan de la PokeAPI. Lo que ya descargaste queda guardado en el navegador.
+
+| Opción del ejecutable | Para qué sirve |
+| --- | --- |
+| `--puerto 9000` | Empezar en otro puerto. Si está ocupado, prueba con los 9 siguientes |
 | `--sin-navegador` | No abrir el navegador automáticamente |
 
-### Sin CLion (terminal)
+Desde la terminal:
 
 ```bash
 cmake -S . -B build
 cmake --build build
 ./build/poke3            # en Windows: build\poke3.exe
 ```
-
-### Pruebas del motor
-
-Escoge la configuración **pruebas_motor** y dale a Run, o en la terminal:
-
-```bash
-./build/pruebas_motor
-```
-
-Debe terminar con `950 comprobaciones correctas, 0 fallidas`. Simulan cientos de batallas completas contra las tres dificultades y aventuras enteras, y revisan la tabla de tipos, las estadísticas, el daño, los objetos, la experiencia, la evolución y las reglas.
 
 ## Modo aventura
 
@@ -70,23 +76,44 @@ Debe terminar con `950 comprobaciones correctas, 0 fallidas`. Simulan cientos de
 - **Evolución**: cuando llegan al nivel de su cadena de evolución real, evolucionan después del combate. Las que en los juegos son por piedra, intercambio o amistad se convierten en una evolución por nivel.
 - **Recompensa**: después de cada victoria puedes sumar uno de tres Pokémon al equipo (hasta 6).
 - **Si pierdes**: el equipo se cura, conserva la experiencia ganada y repites al mismo líder. Los Pokémon que van muy atrasados entrenan un poco para que nadie quede atascado.
-- El progreso se guarda en `aventuras.json` entre combates. Si cierras el juego en pleno combate, al volver estás como antes de ese combate.
+- El progreso se guarda entre combates (en `aventuras.json` si juegas desde CLion, o en tu navegador si juegas en línea). Si cierras el juego en pleno combate, al volver estás como antes de ese combate.
 
-## Cómo está organizado
+## Cómo está hecho
+
+```
+                    ┌────────────── Interfaz web (web/) ──────────────┐
+                    │ HTML, CSS y JavaScript sin frameworks           │
+                    │ Descarga los Pokémon de la PokeAPI              │
+                    └──────────────────────┬──────────────────────────┘
+                                           │ método, ruta y cuerpo JSON
+              ┌────────────────────────────┴────────────────────────────┐
+   En tu computador (CLion)                                  En línea (GitHub Pages)
+   src/servidor/: servidor HTTP con httplib                  src/wasm/: el mismo C++ en WebAssembly
+   guarda en archivos .json                                  guarda en el navegador
+              └────────────────────────────┬────────────────────────────┘
+                                           │
+                       src/api/: rutas, JSON, historial, aventuras
+                                           │
+                 src/motor/: Pokémon, batalla, IA, experiencia, aventura
+```
+
+**Todas las reglas las decide C++**: quién ataca primero, cuánto daño hace, si falla, si quema, qué hace la CPU, cuánta experiencia gana cada uno y cuándo evoluciona. La página solo muestra los eventos que devuelve el motor.
+
+GitHub Pages solo sirve archivos y no puede ejecutar un servidor. Por eso, en cada `push` a `main`, [GitHub Actions](.github/workflows/pages.yml) corre las pruebas, compila el motor y la API a WebAssembly con Emscripten y publica el sitio. Al abrir la página, `web/js/api.js` busca el servidor nativo; si no lo encuentra, carga el motor WebAssembly y le pasa exactamente las mismas peticiones.
+
+La PokeAPI se consulta desde el navegador y no desde C++ porque usa HTTPS, y en C++ con MinGW eso exige instalar OpenSSL en Windows.
 
 ```
 poke3/
-  src/motor/        La lógica del juego. No sabe nada de pantallas ni de internet.
-  src/servidor/     Servidor HTTP local: recibe las jugadas del navegador y le responde.
-  web/              La interfaz (HTML, CSS y JavaScript sin frameworks).
-  pruebas/          Pruebas del motor.
+  src/motor/        La lógica del juego, sin pantallas, red ni archivos.
+  src/api/          Rutas, JSON y guardado; la comparten las dos versiones.
+  src/servidor/     Servidor HTTP local (versión de CLion).
+  src/wasm/         Punto de entrada de la versión WebAssembly.
+  web/              La interfaz.
+  pruebas/          Pruebas del motor y de la API.
   version-consola/  El juego original de consola, corregido.
-  externo/          cpp-httplib y nlohmann/json (bibliotecas de un solo archivo, licencia MIT).
+  externo/          cpp-httplib y nlohmann/json (un solo archivo cada una, licencia MIT).
 ```
-
-El navegador busca los Pokémon en la PokeAPI y se los manda al servidor. El servidor arma los objetos del motor (`Pokemon`, `Equipo`, `Entrenador`, `Batalla`) y desde ahí **todas las reglas las decide C++**: quién ataca primero, cuánto daño hace, si falla, si quema, qué hace la CPU. La página solo muestra los eventos que devuelve el servidor.
-
-¿Por qué la PokeAPI se llama desde el navegador y no desde C++? Porque la PokeAPI usa HTTPS, y en C++ con MinGW eso exige compilar e instalar OpenSSL en Windows. Desde el navegador funciona sin instalar nada.
 
 ## Dónde está cada concepto de POO
 
@@ -99,11 +126,12 @@ El navegador busca los Pokémon en la PokeAPI y se los manda al servidor. El ser
 | **Herencia** | `Quemadura`, `Paralisis`, `Veneno`, `Sueno` y `Congelacion` heredan de `EstadoAlterado`. `Pocion`, `Revivir` y `CuraTotal` de `Objeto`. `EntrenadorHumano` y `EntrenadorCPU` de `Entrenador`. `IAFacil`, `IANormal` e `IADificil` de `EstrategiaIA`. Las excepciones forman su propia jerarquía. |
 | **Polimorfismo** | La batalla llama `estado->puedeActuar()`, `estado->danioFinDeTurno()`, `objeto->usar()`, `accion->ejecutar()` o `entrenador->decidirAccion()` sin saber cuál clase concreta tiene. Cada una responde a su manera. |
 | **Composición** | `Batalla` tiene dos `Entrenador`; cada `Entrenador` tiene un `Equipo` y una `Mochila`; cada `Pokemon` tiene sus `Movimiento` y su `EstadoAlterado`. `EntrenadorCPU` *tiene una* `EstrategiaIA` en vez de heredar de ella. |
-| **Excepciones propias** | `Excepciones.h`: `ErrorJuego` y sus hijas (`ErrorDatosInvalidos`, `ErrorAccionInvalida`, `ErrorEstadoBatalla`, `ErrorNoEncontrado`). Cada una sabe su código HTTP, así que el servidor las atrapa todas con un solo `catch`. |
+| **Excepciones propias** | `Excepciones.h`: `ErrorJuego` y sus hijas (`ErrorDatosInvalidos`, `ErrorAccionInvalida`, `ErrorEstadoBatalla`, `ErrorNoEncontrado`). Cada una sabe su código HTTP, así que la `Api` las atrapa todas con un solo `catch`. |
 | **friend** | `Batalla` declara amigas a las tres acciones: son las únicas que pueden modificarla por dentro. La IA solo recibe `const Batalla&` y no puede tocar nada. `Pokemon` usa `friend` para sobrecargar `operator<<`. |
 | **Sobrecarga** | `operator<<` para imprimir un `Pokemon`; `efectividad()` acepta un tipo o una lista de tipos. |
 | **Memoria con punteros inteligentes** | `std::unique_ptr` en todo el motor: no hay ni un `delete` manual. Las clases que no tiene sentido copiar (`Pokemon`, `Batalla`) prohíben la copia con `= delete`. |
 | **Patrones de diseño** | Estado (`EstadoAlterado`), Estrategia (`EstrategiaIA`), Comando (`Accion`) y Fábrica (`EstadoAlterado::crear`, `EstrategiaIA::crear`). |
+| **Interfaz y adaptadores** | `Almacen` es una interfaz pura con tres implementaciones: `AlmacenArchivos` (archivos .json), `AlmacenNavegador` (localStorage en WebAssembly) y `AlmacenMemoria` (pruebas). Los registros no saben dónde guardan. Del mismo modo, `Servidor` (HTTP) y `principal.cpp` (WebAssembly) son adaptadores delgados de la misma `Api`. |
 | **Constructor delegado y clases de utilidad** | `Aventura` tiene dos constructores y el de aventura nueva delega en el de aventura cargada, así la validación vive en un solo lugar. `Experiencia` y `CalculadoraDanio` solo tienen métodos `static`. |
 
 En la versión original cada tipo era una subclase (`PokemonFuego`, `PokemonAgua`). Con 18 tipos y Pokémon de dos tipos a la vez harían falta cientos de clases, y el tipo no cambia el comportamiento, solo un número en una tabla. Por eso ahora el tipo es un dato y la herencia se usa donde sí hay comportamiento distinto.
@@ -115,9 +143,22 @@ En la versión original cada tipo era una subclase (`PokemonFuego`, `PokemonAgua
 - Orden del turno: cambiar de Pokémon y usar objetos van primero; luego los movimientos con prioridad (como Ataque Rápido); a igual prioridad, el más veloz. La parálisis reduce la velocidad a la mitad.
 - Se excluyen los movimientos con reglas que el motor no simula todavía (Hiperrayo, Rayo Solar, Explosión, Enfado, Golpe Bajo y similares), porque sin esas reglas quedarían demasiado fuertes.
 
-## API del servidor
+## Pruebas
 
-Todas las respuestas son JSON. Los errores vienen como `{"error": "mensaje", "categoria": "..."}`.
+En CLion corre las configuraciones **pruebas_motor** y **pruebas_api**, o desde la terminal:
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+- `pruebas_motor` (950 comprobaciones): tabla de tipos, estadísticas, daño, objetos, cientos de batallas completas contra las tres dificultades, experiencia, evolución y aventuras enteras simuladas.
+- `pruebas_api` (29 comprobaciones): rutas, errores, una batalla y una aventura completas por la API, y que el progreso sobreviva a un reinicio.
+
+GitHub Actions corre las dos en cada `push`.
+
+## API del motor
+
+La misma API responde por HTTP (servidor nativo) y desde WebAssembly (en línea). Todas las respuestas son JSON. Los errores vienen como `{"error": "mensaje", "categoria": "..."}`.
 
 | Método y ruta | Cuerpo | Respuesta |
 | --- | --- | --- |
@@ -136,7 +177,7 @@ Todas las respuestas son JSON. Los errores vienen como `{"error": "mensaje", "ca
 | `POST /api/aventura/primero` | `{jugador, indice}` | `{aventura}` |
 | `POST /api/aventura/abandonar` | `{jugador}` | `{aventura}` como estaba antes del combate |
 
-El servidor solo escucha en `127.0.0.1`, así que nadie de tu red puede conectarse. El historial se guarda en `partidas.json` y las aventuras en `aventuras.json`, en la carpeta del proyecto.
+El servidor solo escucha en `127.0.0.1`, así que nadie de tu red puede conectarse. Desde CLion, el historial se guarda en `partidas.json` y las aventuras en `aventuras.json`, en la carpeta del proyecto.
 
 ## Créditos
 

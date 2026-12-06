@@ -1,0 +1,69 @@
+# Pruebas del motor y publicacion en GitHub Pages.
+#
+# GitHub Pages solo sirve archivos, asi que aqui el motor C++ se compila a
+# WebAssembly con Emscripten y se publica junto con la carpeta web/.
+name: Pruebas y GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Pruebas del motor (nativo)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j
+      - name: Probar
+        run: ctest --test-dir build --output-on-failure
+
+  web:
+    name: Compilar a WebAssembly
+    needs: pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.64
+      - name: Compilar el motor con Emscripten
+        run: |
+          emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-web -j
+      - name: Armar el sitio
+        run: |
+          mkdir -p sitio/motor
+          cp -r web/. sitio/
+          cp build-web/poke3.js build-web/poke3.wasm sitio/motor/
+          touch sitio/.nojekyll
+          ls -la sitio sitio/motor
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+
+  desplegar:
+    name: Publicar en GitHub Pages
+    if: github.event_name != 'pull_request'
+    needs: web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4

@@ -2,7 +2,7 @@
 // batalla.js. Toda la lógica del juego está en el servidor C++; aquí solo
 // se arma lo que se le envía y se muestra lo que responde.
 
-import { servidor } from './api.js';
+import { servidor, tipoDeMotor } from './api.js';
 import { listaPokemon, cargarPokemon, idAlAzar, paraServidor, quizasVariocolor, MAX_ID } from './pokeapi.js';
 import { prepararAventura, abrirAventura, despuesDelCombate } from './aventura.js';
 import { TIPOS, chipTipo } from './tipos.js';
@@ -381,9 +381,14 @@ async function iniciar() {
   prepararAventura(vista);
   $('#equipo-listo').addEventListener('click', equipoListo);
 
-  servidor.salud().catch(() => {
-    $('#estado-servidor').textContent = 'No se encontró el servidor del juego. Abre poke3 y entra a la dirección que muestra (por ejemplo http://localhost:8080).';
-  });
+  servidor.salud()
+    .then(() => tipoDeMotor())
+    .then((tipo) => {
+      $('#motor-info').textContent = tipo === 'nativo'
+        ? 'Motor C++ nativo, servido desde tu computador.'
+        : 'Motor C++ compilado a WebAssembly, corriendo en tu navegador.';
+    })
+    .catch((err) => { $('#estado-servidor').textContent = err.message; });
 
   llenarVitrina();
   try {

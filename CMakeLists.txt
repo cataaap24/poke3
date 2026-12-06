@@ -11,6 +11,13 @@ if(MINGW)
     add_link_options(-static)
 endif()
 
+if(EMSCRIPTEN)
+    # El motor usa excepciones para validar reglas. Emscripten las desactiva
+    # por defecto, asi que hay que pedirlas al compilar y al enlazar.
+    add_compile_options(-fexceptions)
+    add_link_options(-fexceptions)
+endif()
+
 if(MSVC)
     add_compile_options(/W4 /utf-8)
 else()
@@ -19,7 +26,6 @@ endif()
 
 # ---------------------------------------------------------------------------
 # Motor del juego: toda la logica (POO), sin pantalla ni red.
-# Es una biblioteca para que el servidor y las pruebas la compartan.
 # ---------------------------------------------------------------------------
 add_library(motor STATIC
     src/motor/Tipos.cpp
@@ -39,18 +45,48 @@ add_library(motor STATIC
 target_include_directories(motor PUBLIC src/motor)
 
 # ---------------------------------------------------------------------------
-# Servidor local: sirve la interfaz web y expone el motor como API.
+# API: rutas, JSON, historial y aventuras guardadas. La comparten el servidor
+# nativo y la version WebAssembly.
+# ---------------------------------------------------------------------------
+add_library(api STATIC
+    src/api/Api.cpp
+    src/api/Serializacion.cpp
+    src/api/RegistroPartidas.cpp
+    src/api/RegistroAventuras.cpp
+)
+target_include_directories(api PUBLIC src/api)
+# SYSTEM: las advertencias de las bibliotecas externas no se mezclan con las nuestras.
+target_include_directories(api SYSTEM PUBLIC externo)
+target_link_libraries(api PUBLIC motor)
+
+if(EMSCRIPTEN)
+    # -----------------------------------------------------------------------
+    # Version WebAssembly para GitHub Pages: genera poke3.js y poke3.wasm.
+    # -----------------------------------------------------------------------
+    add_executable(poke3_web src/wasm/principal.cpp)
+    target_link_libraries(poke3_web PRIVATE api)
+    set_target_properties(poke3_web PROPERTIES OUTPUT_NAME poke3 SUFFIX ".js")
+    target_link_options(poke3_web PRIVATE
+        -sMODULARIZE=1
+        -sEXPORT_ES6=1
+        -sEXPORT_NAME=crearMotor
+        -sENVIRONMENT=web
+        -sALLOW_MEMORY_GROWTH=1
+        -sEXPORTED_FUNCTIONS=_poke3_atender,_malloc,_free
+        -sEXPORTED_RUNTIME_METHODS=ccall
+    )
+    return()
+endif()
+
+# ---------------------------------------------------------------------------
+# Servidor local: sirve la interfaz web y expone la Api por HTTP.
 # ---------------------------------------------------------------------------
 add_executable(poke3
     src/servidor/main.cpp
     src/servidor/Servidor.cpp
-    src/servidor/Serializacion.cpp
-    src/servidor/RegistroPartidas.cpp
-    src/servidor/RegistroAventuras.cpp
+    src/api/AlmacenArchivos.cpp
 )
-target_link_libraries(poke3 PRIVATE motor)
-# SYSTEM: las advertencias de las bibliotecas externas no se mezclan con las nuestras.
-target_include_directories(poke3 SYSTEM PRIVATE externo)
+target_link_libraries(poke3 PRIVATE api)
 # Ruta de la carpeta web, por si el ejecutable se corre desde otra carpeta
 # (CLion lo corre desde cmake-build-debug).
 target_compile_definitions(poke3 PRIVATE POKE3_RUTA_WEB="${CMAKE_SOURCE_DIR}/web")
@@ -64,12 +100,15 @@ if(WIN32)
 endif()
 
 # ---------------------------------------------------------------------------
-# Pruebas del motor
+# Pruebas
 # ---------------------------------------------------------------------------
 add_executable(pruebas_motor pruebas/pruebas_motor.cpp)
 target_link_libraries(pruebas_motor PRIVATE motor)
+add_executable(pruebas_api pruebas/pruebas_api.cpp)
+target_link_libraries(pruebas_api PRIVATE api)
 enable_testing()
 add_test(NAME motor COMMAND pruebas_motor)
+add_test(NAME api COMMAND pruebas_api)
 
 # ---------------------------------------------------------------------------
 # Version original en consola (corregida), para comparar

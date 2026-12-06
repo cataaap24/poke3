@@ -4,19 +4,19 @@
 
 #include <algorithm>
 #include <cctype>
-#include <fstream>
 #include <iostream>
 
 namespace poke {
 
-RegistroAventuras::RegistroAventuras(std::filesystem::path ruta) : ruta_(std::move(ruta)) {
-    std::ifstream f(ruta_);
-    if (!f) return;
+RegistroAventuras::RegistroAventuras(Almacen& almacen, std::string clave)
+    : almacen_(almacen), claveAlmacen_(std::move(clave)) {
+    const auto texto = almacen_.leer(claveAlmacen_);
+    if (!texto) return;
     try {
-        nlohmann::json j = nlohmann::json::parse(f);
+        nlohmann::json j = nlohmann::json::parse(*texto);
         if (j.is_object()) guardadas_ = std::move(j);
     } catch (const nlohmann::json::exception& e) {
-        std::cerr << "Aviso: no se pudo leer " << ruta_.string() << " (" << e.what() << ")\n";
+        std::cerr << "Aviso: no se pudieron leer las aventuras (" << e.what() << ")\n";
     }
 }
 
@@ -56,7 +56,7 @@ Aventura& RegistroAventuras::crear(std::unique_ptr<Aventura> nueva) {
 void RegistroAventuras::guardar(const Aventura& a) {
     if (a.enCombate()) return; // en combate el equipo esta prestado: se conserva la foto anterior
     guardadas_[clave(a.jugador())] = json::guardarAventura(a);
-    escribirArchivo();
+    escribir();
 }
 
 Aventura& RegistroAventuras::volverAlGuardado(const std::string& jugador) {
@@ -64,16 +64,6 @@ Aventura& RegistroAventuras::volverAlGuardado(const std::string& jugador) {
     return obtener(jugador);
 }
 
-void RegistroAventuras::escribirArchivo() const {
-    const auto temporal = ruta_.string() + ".tmp";
-    {
-        std::ofstream f(temporal);
-        if (!f) return;
-        f << guardadas_.dump(2);
-    }
-    std::error_code ec;
-    std::filesystem::rename(temporal, ruta_, ec);
-    if (ec) std::cerr << "Aviso: no se pudo guardar la aventura (" << ec.message() << ")\n";
-}
+void RegistroAventuras::escribir() const { almacen_.escribir(claveAlmacen_, guardadas_.dump(2)); }
 
 } // namespace poke

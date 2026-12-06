@@ -244,6 +244,8 @@ input:focus-visible, select:focus-visible { border-color: var(--foco); outline-o
 
 .estado-servidor { color: #B42318; font-weight: 700; margin: 1rem 0 0; }
 .estado-servidor:empty { display: none; }
+.motor-info { margin: 1.2rem 0 0; color: var(--pizarra); font-size: var(--t-1); }
+.motor-info:empty { display: none; }
 
 /* ========================================================== ARMAR EQUIPO */
 .cabecera { display: grid; gap: 0.4rem; margin-bottom: 1.5rem; }
@@ -896,6 +898,11 @@ input:focus-visible, select:focus-visible { border-color: var(--foco); outline-o
   .puesto-mio { width: 52%; height: 50%; bottom: 12%; }
   .historial { grid-template-columns: 1fr; }
   .dialogo, .panel { min-height: 0; }
+  .barra-superior { font-size: var(--t-1); gap: 0.6rem; }
+  .turno { white-space: nowrap; }
+  .barra-derecha { gap: 0.8rem; }
+  .info-mia { width: 50%; bottom: 3%; }
+  .puesto-mio { left: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,16 +1,16 @@
 #pragma once
 // ---------------------------------------------------------------------------
-// Aventuras guardadas en aventuras.json (una por nombre de jugador).
+// Aventuras guardadas en un Almacen (una por nombre de jugador).
 //
 // Guarda "fotos" del progreso entre combates. Si cierras el juego en pleno
 // combate, al volver la aventura sigue como estaba antes de ese combate.
 // No tiene mutex propio: el Servidor lo usa siempre bajo su propio candado.
 // ---------------------------------------------------------------------------
 #include "Aventura.h"
+#include "Almacen.h"
 
 #include <nlohmann/json.hpp>
 
-#include <filesystem>
 #include <map>
 #include <memory>
 #include <string>
@@ -19,7 +19,7 @@ namespace poke {
 
 class RegistroAventuras {
 public:
-    explicit RegistroAventuras(std::filesystem::path ruta);
+    RegistroAventuras(Almacen& almacen, std::string clave);
 
     bool existe(const std::string& jugador) const;
     // Devuelve la aventura en memoria (la carga del archivo si hace falta).
@@ -32,9 +32,10 @@ public:
 
 private:
     static std::string clave(const std::string& jugador); // sin distinguir mayusculas
-    void escribirArchivo() const;
+    void escribir() const;
 
-    std::filesystem::path ruta_;
+    Almacen& almacen_;
+    std::string claveAlmacen_;
     nlohmann::json guardadas_ = nlohmann::json::object();     // clave -> foto guardada
     std::map<std::string, std::unique_ptr<Aventura>> activas_; // clave -> objeto en memoria
 };

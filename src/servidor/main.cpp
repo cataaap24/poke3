@@ -7,6 +7,7 @@
 //   --sin-navegador     no abrir el navegador automaticamente
 // ---------------------------------------------------------------------------
 #include "Servidor.h"
+#include "AlmacenArchivos.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -73,11 +74,11 @@ int main(int argc, char* argv[]) {
                      "Ejecuta el programa desde la carpeta del proyecto.\n";
         return 1;
     }
-    // El historial se guarda en la carpeta del proyecto (junto a web/).
-    const fs::path registro = web.parent_path() / "partidas.json";
-    const fs::path aventuras = web.parent_path() / "aventuras.json";
-
-    poke::Servidor servidor(web, registro, aventuras);
+    // El historial y las aventuras se guardan en la carpeta del proyecto
+    // (junto a web/) como partidas.json y aventuras.json.
+    poke::AlmacenArchivos almacen(web.parent_path());
+    poke::Api api(almacen);
+    poke::Servidor servidor(web, api);
     const int abierto = servidor.abrir(puerto);
     if (abierto < 0) {
         std::cerr << "No se pudo abrir ningun puerto entre " << puerto << " y " << puerto + 9 << ".\n";

@@ -2,7 +2,6 @@
 
 #include <chrono>
 #include <ctime>
-#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <map>
@@ -25,33 +24,23 @@ std::string fechaActual() {
 }
 } // namespace
 
-RegistroPartidas::RegistroPartidas(std::filesystem::path ruta) : ruta_(std::move(ruta)) { cargar(); }
+RegistroPartidas::RegistroPartidas(Almacen& almacen, std::string clave) : almacen_(almacen), clave_(std::move(clave)) {
+    cargar();
+}
 
 void RegistroPartidas::cargar() {
-    std::ifstream f(ruta_);
-    if (!f) return; // primera vez: aun no existe el archivo
+    const auto texto = almacen_.leer(clave_);
+    if (!texto) return; // primera vez: aun no hay nada guardado
     try {
-        nlohmann::json j = nlohmann::json::parse(f);
+        nlohmann::json j = nlohmann::json::parse(*texto);
         if (j.is_array()) partidas_ = std::move(j);
     } catch (const nlohmann::json::exception& e) {
         // Un archivo danado no debe impedir jugar: se empieza de cero.
-        std::cerr << "Aviso: no se pudo leer " << ruta_.string() << " (" << e.what() << ")\n";
+        std::cerr << "Aviso: no se pudo leer el historial (" << e.what() << ")\n";
     }
 }
 
-void RegistroPartidas::guardar() const {
-    // Se escribe en un archivo temporal y luego se renombra: si el programa
-    // se cierra a mitad de la escritura, el archivo bueno no se pierde.
-    const auto temporal = ruta_.string() + ".tmp";
-    {
-        std::ofstream f(temporal);
-        if (!f) return;
-        f << partidas_.dump(2);
-    }
-    std::error_code ec;
-    std::filesystem::rename(temporal, ruta_, ec);
-    if (ec) std::cerr << "Aviso: no se pudo guardar el historial (" << ec.message() << ")\n";
-}
+void RegistroPartidas::guardar() const { almacen_.escribir(clave_, partidas_.dump(2)); }
 
 void RegistroPartidas::registrar(const Batalla& b, const std::string& modo) {
     nlohmann::json jugadores = nlohmann::json::array();
