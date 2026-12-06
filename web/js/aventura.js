@@ -13,6 +13,7 @@ import {
 } from './pokeapi.js';
 import { TIPOS, chipTipo } from './tipos.js';
 import { $, crear, irA, conCarga, SPRITE } from './ui.js';
+import { icono, arenaDeTipo } from './iconos.js';
 import { sonido, botonSonido } from './sonido.js';
 
 // Rango de estadísticas totales de los Pokémon de cada líder (y de las
@@ -127,7 +128,8 @@ function dibujarRuta() {
     li.style.setProperty('--tipo', TIPOS[e.tipo].color);
     const medalla = crear('span', 'medalla');
     medalla.setAttribute('aria-hidden', 'true');
-    medalla.textContent = String(i + 1);
+    if (i < estado.etapa) medalla.append(icono(e.tipo, 'medalla-icono'));
+    else medalla.textContent = String(i + 1);
     const info = crear('span', 'parada-info');
     info.append(crear('strong', null, e.lider), crear('span', null, `${TIPOS[e.tipo].nombre}, Nv. ${e.nivel}`));
     li.append(medalla, info);
@@ -142,7 +144,8 @@ function dibujarReto() {
   if (estado.completada) {
     cont.style.setProperty('--tipo', '#FFC93C');
     const cabeza = crear('div', 'reto-cabeza');
-    cabeza.append(crear('h3', 'reto-lider', '¡Eres campeona!'));
+    cabeza.dataset.arena = 'dragon';
+    cabeza.append(icono('medalla', 'reto-marca'), crear('h3', 'reto-lider', '¡Eres campeona!'));
     cont.append(cabeza,
       crear('p', null, 'Venciste a todos los líderes. Puedes empezar otra aventura con otro compañero.'));
     const nueva = crear('button', 'boton principal', 'Empezar otra aventura');
@@ -153,6 +156,8 @@ function dibujarReto() {
   const e = estado.etapas[estado.etapa];
   cont.style.setProperty('--tipo', TIPOS[e.tipo].color);
   const cabeza = crear('div', 'reto-cabeza');
+  cabeza.dataset.arena = arenaDeTipo(e.tipo);
+  cabeza.append(icono(e.tipo, 'reto-marca'));
   cabeza.append(crear('p', 'reto-etiqueta', estado.etapa === estado.etapas.length - 1 ? 'Combate final' : `Reto ${estado.etapa + 1} de ${estado.etapas.length}`),
     crear('h3', 'reto-lider', e.lider));
   cont.append(cabeza);
@@ -311,7 +316,7 @@ async function combatir() {
     return { respuesta, mios, rivales };
   });
   irA('batalla');
-  await vista.comenzar(respuesta, [mios, rivales], { aventura: true });
+  await vista.comenzar(respuesta, [mios, rivales], { aventura: true, arena: arenaDeTipo(etapa.tipo) });
 }
 
 // ---------------------------------------------------- después del combate

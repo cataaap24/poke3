@@ -8,6 +8,7 @@ import { prepararAventura, abrirAventura, despuesDelCombate } from './aventura.j
 import { TIPOS, chipTipo } from './tipos.js';
 import { VistaBatalla } from './batalla.js';
 import { $, crear, irA, conCarga, SPRITE, ARTE } from './ui.js';
+import { icono, arenaDeTipo } from './iconos.js';
 
 const app = {
   config: null,          // { modo, dificultad, tamano, nombres: [a, b] }
@@ -150,6 +151,7 @@ function dibujarFicha() {
   pk.tipos.forEach((t) => tipos.append(chipTipo(t)));
   datos.append(tipos);
   cabeza.append(arte, datos);
+  cont.append(icono(pk.tipos[0], 'ficha-marca'));
 
   const stats = crear('dl', 'stats');
   for (const [clave, etiqueta] of NOMBRES_STATS) {
@@ -364,7 +366,15 @@ async function abrirHistorial() {
 
 // ---------------------------------------------------------------- arranque
 async function iniciar() {
-  document.querySelectorAll('input[name="modo"]').forEach((r) => r.addEventListener('change', actualizarFormInicio));
+  const ICONOS_MODO = { cpu: 'luchar', local: 'dos', aventura: 'medalla' };
+  document.querySelectorAll('input[name="modo"]').forEach((r) => {
+    r.addEventListener('change', actualizarFormInicio);
+    const opcion = r.closest('.opcion');
+    opcion.dataset.modo = r.value;
+    opcion.querySelector('span').prepend(icono(ICONOS_MODO[r.value], 'icono-modo'));
+  });
+  const tipos = ['fire', 'water', 'grass', 'electric', 'psychic', 'rock', 'dragon', 'ice', 'poison'];
+  $('.vitrina-campo').dataset.arena = arenaDeTipo(tipos[Math.floor(Math.random() * tipos.length)]);
   actualizarFormInicio();
   $('#form-inicio').addEventListener('submit', enviarInicio);
   $('#ver-historial').addEventListener('click', abrirHistorial);

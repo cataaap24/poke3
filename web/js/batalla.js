@@ -9,6 +9,7 @@ import { servidor } from './api.js';
 import { TIPOS, ESTADOS, efectividad, textoEfectividad, chipTipo } from './tipos.js';
 import { $, crear, movimientoReducido } from './ui.js';
 import { sonido, botonSonido } from './sonido.js';
+import { icono, arenaDeTipo } from './iconos.js';
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -27,6 +28,7 @@ export class VistaBatalla {
     this.campo = $('#campo');
     this.saltar = false;
     $('#dialogo').addEventListener('click', () => { this.saltar = true; });
+    $('#vs').addEventListener('click', () => { this.saltar = true; });
     document.addEventListener('keydown', (e) => {
       if (e.key === ' ' && document.querySelector('#pantalla-batalla.activa') && this.animando) {
         e.preventDefault();
@@ -73,9 +75,60 @@ export class VistaBatalla {
       this.caja(l).classList.add('oculta');
     }
     this.dibujarPanel('espera');
+    // La arena cambia segun el tipo del primer Pokemon rival (o del lider).
+    this.campo.dataset.arena = opciones.arena ?? arenaDeTipo(this.estado.jugadores[1].equipo[0].tipos[0]);
+    await this.introVS();
     await this.reproducir(respuesta.eventos);
     this.sincronizar();
     this.siguientePaso();
+  }
+
+  // Pantalla "VS" al empezar: cada entrenador entra desde su lado con su
+  // primer Pokemon. Clic o espacio para saltarla.
+  async introVS() {
+    if (movimientoReducido()) return;
+    const vs = $('#vs');
+    this.animando = true; // la barra espaciadora tambien la salta
+    const rival = this.estado.jugadores[1].equipo[0];
+    vs.style.setProperty('--color-rival', (TIPOS[rival.tipos[0]] ?? TIPOS.none).color);
+    vs.style.setProperty('--color-mio', this.esCPU() ? '#FFC93C' : (TIPOS[this.estado.jugadores[0].equipo[0].tipos[0]] ?? TIPOS.none).color);
+    [0, 1].forEach((l) => {
+      const lado = vs.querySelector(`.vs-lado-${l}`);
+      lado.querySelector('img').src = this.equipos[l][0].sprites.arte;
+      lado.querySelector('.vs-nombre').textContent = this.jugador(l).nombre;
+      lado.querySelector('.vs-pokemon').textContent = this.equipos[l][0].nombre;
+    });
+    vs.hidden = false;
+    this.saltar = false;
+    const opc = { duration: 420, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'both' };
+    const entradas = [
+      vs.querySelector('.vs-lado-0').animate([{ transform: 'translateX(-105%)' }, { transform: 'translateX(0)' }], opc),
+      vs.querySelector('.vs-lado-1').animate([{ transform: 'translateX(105%)' }, { transform: 'translateX(0)' }], opc),
+      vs.querySelector('.vs-letras').animate([{ transform: 'scale(3) rotate(-12deg)', opacity: 0 }, { transform: 'scale(1) rotate(-6deg)', opacity: 1 }],
+        { duration: 320, delay: 300, easing: 'cubic-bezier(.3,1.6,.5,1)', fill: 'both' }),
+    ];
+    sonido.efecto('ataque');
+    await Promise.all(entradas.map((a) => a.finished.catch(() => {})));
+    const fin = performance.now() + 1100;
+    while (performance.now() < fin && !this.saltar) await esperar(30);
+    await vs.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).finished.catch(() => {});
+    vs.hidden = true;
+    vs.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    this.saltar = false;
+    this.animando = false;
+  }
+
+  // Numero que salta sobre el Pokemon (dano o curacion).
+  mostrarNumero(l, texto, clase) {
+    if (movimientoReducido()) return;
+    const puesto = this.sprite(l).parentElement;
+    const n = crear('span', `numero-flotante ${clase}`, texto);
+    puesto.append(n);
+    n.animate([
+      { transform: 'translate(-50%, 0) scale(.6)', opacity: 0 },
+      { transform: 'translate(-50%, -26px) scale(1.15)', opacity: 1, offset: 0.25 },
+      { transform: 'translate(-50%, -54px) scale(1)', opacity: 0 },
+    ], { duration: 1100, easing: 'ease-out' }).finished.finally(() => n.remove());
   }
 
   // El lado que se ve abajo (de espaldas) es "abajo". Contra la CPU siempre
@@ -124,7 +177,10 @@ export class VistaBatalla {
         return;
       case 'danio': {
         const v = this.vista[e.lado];
+        const perdido = Math.max(0, v.vida - e.vida);
         v.vida = e.vida;
+        if (perdido > 0) this.mostrarNumero(e.lado, `-${perdido}`, e.critico ? 'critico' : e.efectividad > 1 ? 'super' : '');
+        if (e.critico) setTimeout(() => this.mostrarNumero(e.lado, '¡Crítico!', 'aviso'), 180);
         sonido.efecto(e.efectividad > 1 ? 'superEficaz' : e.efectividad < 1 ? 'pocoEficaz' : 'golpe');
         const golpe = this.animGolpe(e.lado, e.efectividad > 1 || e.critico);
         this.actualizarInfo(e.lado, true);
@@ -136,7 +192,9 @@ export class VistaBatalla {
       case 'curacion':
         if (this.caidos[e.lado].has(e.indice) && e.vida > 0) this.caidos[e.lado].delete(e.indice);
         if (this.vista[e.lado].indice === e.indice) {
+          const ganado = e.vida - this.vista[e.lado].vida;
           this.vista[e.lado].vida = e.vida;
+          if (ganado > 0) this.mostrarNumero(e.lado, `+${ganado}`, 'cura');
           this.actualizarInfo(e.lado, true);
           this.animBrillo(e.lado, '#5fd38d');
         }
@@ -219,7 +277,9 @@ export class VistaBatalla {
     }
     const fin = performance.now() + pausa;
     this.saltar = false;
+    $('#dialogo').classList.add('esperando');
     while (performance.now() < fin && !this.saltar) await esperar(30);
+    $('#dialogo').classList.remove('esperando');
     this.saltar = false;
   }
 
@@ -468,15 +528,16 @@ export class VistaBatalla {
       this.texto.classList.remove('error');
       this.texto.textContent = this.pregunta(l);
       const botones = [
-        ['Luchar', 'principal', () => this.dibujarPanel('luchar', l)],
-        ['Pokémon', '', () => this.dibujarPanel('pokemon', l)],
-        ['Mochila', '', () => this.dibujarPanel('mochila', l)],
-        ['Rendirse', 'tenue', () => this.confirmarRendicion(l)],
+        ['Luchar', 'luchar', 'accion-luchar', () => this.dibujarPanel('luchar', l)],
+        ['Pokémon', 'equipo', 'accion-equipo', () => this.dibujarPanel('pokemon', l)],
+        ['Mochila', 'mochila', 'accion-mochila', () => this.dibujarPanel('mochila', l)],
+        ['Rendirse', 'bandera', 'accion-rendirse', () => this.confirmarRendicion(l)],
       ];
       const g = crear('div', 'menu');
-      for (const [texto, clase, fn] of botones) {
-        const b = crear('button', `boton grande ${clase}`, texto);
-        b.addEventListener('click', fn);
+      for (const [texto, ico, clase, fn] of botones) {
+        const b = crear('button', `accion ${clase}`);
+        b.append(icono(ico, 'accion-icono'), crear('span', null, texto));
+        b.addEventListener('click', () => { sonido.efecto('seleccion'); fn(); });
         g.append(b);
       }
       p.append(g);
@@ -515,7 +576,7 @@ export class VistaBatalla {
       b.disabled = m.pp === 0;
       const mult = efectividad(m.tipo, rival.tipos);
       const pista = textoEfectividad(mult);
-      b.append(crear('strong', null, m.nombre));
+      b.append(icono(m.tipo, 'mov-icono'), crear('strong', null, m.nombre));
       const linea = crear('span', 'mov-linea');
       linea.append(crear('span', 'mov-tipo', t.nombre), crear('span', null, `Poder ${m.poder}`),
         crear('span', m.pp <= Math.ceil(m.ppMax / 4) ? 'pp-bajo' : null, `PP ${m.pp}/${m.ppMax}`));

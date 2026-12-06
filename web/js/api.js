@@ -9,6 +9,9 @@
 let transporte = null;
 
 async function servidorNativo() {
+  // El servidor nativo solo existe cuando abres poke3 desde tu computador.
+  // En GitHub Pages ni se pregunta (evita un 404 en la consola).
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return false;
   try {
     const control = new AbortController();
     const reloj = setTimeout(() => control.abort(), 2000);

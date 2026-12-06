@@ -1,4 +1,5 @@
 // Tipos, colores y tabla de efectividad.
+import { icono } from './iconos.js';
 // La tabla es la misma que usa el motor en C++ (src/motor/Tipos.cpp). Aqui
 // solo se usa para mostrar pistas ("súper eficaz") antes de atacar; quien
 // decide el daño de verdad es el servidor.
@@ -79,7 +80,7 @@ export function chipTipo(tipo) {
   const t = TIPOS[tipo] ?? TIPOS.none;
   const span = document.createElement('span');
   span.className = 'chip-tipo';
-  span.textContent = t.nombre;
+  span.append(icono(tipo in TIPOS ? tipo : 'none', 'icono-chip'), document.createTextNode(t.nombre));
   span.style.setProperty('--tipo', t.color);
   span.style.setProperty('--tipo-texto', t.texto);
   return span;

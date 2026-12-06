@@ -873,6 +873,385 @@ input:focus-visible, select:focus-visible { border-color: var(--foco); outline-o
   .miembro-aventura-acciones { grid-column: 1 / -1; display: flex; justify-content: flex-start; gap: 1rem; }
 }
 
+
+/* ======================================================== ESTILO DE JUEGO */
+/* Capa visual con más carácter: botones de juguete que se hunden al
+   presionarlos, sombras duras, arenas por tipo y combate más vivo. */
+:root {
+  --cereza: #FF5A5F;
+  --menta: #22B573;
+  --azul: #3D8BFD;
+  --sombra: 0 5px 0 var(--tinta);
+  --sombra-chica: 0 3px 0 var(--tinta);
+}
+
+body {
+  background-image: radial-gradient(rgba(35, 40, 56, 0.09) 1.2px, transparent 1.5px);
+  background-size: 22px 22px;
+}
+
+/* Botones de juguete */
+.boton:not(.enlace) {
+  box-shadow: var(--sombra-chica);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s;
+}
+.boton:not(.enlace):active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--tinta); }
+.boton.tenue { box-shadow: 0 3px 0 var(--linea); }
+.boton.grande { box-shadow: var(--sombra); }
+
+/* Etiquetas de tipo con ícono */
+.chip-tipo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.12rem 0.55rem 0.12rem 0.4rem;
+  border-radius: 999px;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
+}
+.icono-chip { width: 12px; height: 12px; flex: none; }
+
+/* ---------------- Inicio ---------------- */
+.marca { text-shadow: 5px 5px 0 var(--sol), 10px 10px 0 var(--cereza); padding-bottom: 0.15em; }
+.opcion { --acento: var(--tinta); }
+.opcion[data-modo="cpu"] { --acento: var(--cereza); }
+.opcion[data-modo="local"] { --acento: var(--azul); }
+.opcion[data-modo="aventura"] { --acento: var(--menta); }
+.opcion span {
+  position: relative;
+  padding-left: 4rem;
+  box-shadow: 0 3px 0 var(--linea);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s;
+}
+.icono-modo {
+  position: absolute;
+  left: 0.9rem;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--acento);
+  color: var(--blanco);
+  transform: translateY(-50%);
+}
+.opcion input:checked + span {
+  border-color: var(--tinta);
+  background: color-mix(in srgb, var(--acento) 12%, white);
+  box-shadow: var(--sombra);
+  transform: translateY(-2px);
+}
+.vitrina-campo { transform: rotate(2deg); box-shadow: 10px 10px 0 var(--tinta); }
+
+/* ---------------- Arenas ---------------- */
+/* Variables de color por arena (sirven en el campo y en la tarjeta del líder) */
+[data-arena] {
+  --cielo-1: #B7DCF2; --cielo-2: #DCEFF7; --suelo-1: #BFE09A; --suelo-2: #9ACD6E;
+  --horizonte: #8EC6E0; --astro: #FFF4C2; --plat-1: #D3EDB0; --plat-2: #96C56A; --plat-3: #78A852;
+  --texto-arena: var(--tinta);
+}
+[data-arena="roca"] { --cielo-1: #F3D9A4; --cielo-2: #FBEBC8; --suelo-1: #D7B27A; --suelo-2: #B98E56; --horizonte: #C7955B; --plat-1: #E8CFA0; --plat-2: #C9A06A; --plat-3: #A57C47; }
+[data-arena="agua"] { --cielo-1: #9FD3F5; --cielo-2: #D7F0FB; --suelo-1: #6CC3E8; --suelo-2: #3E9FD0; --horizonte: #7FB8D9; --plat-1: #FCEBC2; --plat-2: #E9CD8E; --plat-3: #CDA964; }
+[data-arena="nieve"] { --cielo-1: #CBD9EA; --cielo-2: #EEF3F9; --suelo-1: #F4F8FC; --suelo-2: #D7E4F0; --horizonte: #B5C8DD; --astro: #FFFFFF; --plat-1: #FFFFFF; --plat-2: #DCE8F3; --plat-3: #B9CDE0; }
+[data-arena="electrico"] { --cielo-1: #363A6B; --cielo-2: #6E6FA8; --suelo-1: #C9C27A; --suelo-2: #A59D4F; --horizonte: #4F5390; --astro: #FFE15A; --plat-1: #F1E59A; --plat-2: #D6C55A; --plat-3: #B3A23B; --texto-arena: #fff; }
+[data-arena="planta"] { --cielo-1: #BFE8C2; --cielo-2: #E6F7DF; --suelo-1: #7CC46A; --suelo-2: #4E9A43; --horizonte: #5FA85A; --plat-1: #C8EBA6; --plat-2: #8CCB63; --plat-3: #5E9F42; }
+[data-arena="veneno"] { --cielo-1: #4E3A63; --cielo-2: #8A6C9E; --suelo-1: #6E8F54; --suelo-2: #4E6B3B; --horizonte: #3F3152; --astro: #D9F99D; --plat-1: #B4C98E; --plat-2: #86A160; --plat-3: #5E7A3F; --texto-arena: #fff; }
+[data-arena="noche"] { --cielo-1: #1B2045; --cielo-2: #414A86; --suelo-1: #3E5A4A; --suelo-2: #2B4234; --horizonte: #262D5C; --astro: #F4F1DE; --plat-1: #6E8C76; --plat-2: #4D6B57; --plat-3: #34503F; --texto-arena: #fff; }
+[data-arena="psiquico"] { --cielo-1: #F6C6E3; --cielo-2: #FDE8F3; --suelo-1: #D9C3F0; --suelo-2: #B89BE0; --horizonte: #E4A9D2; --plat-1: #F3E8FF; --plat-2: #D6BFF5; --plat-3: #B79BE6; }
+[data-arena="fuego"] { --cielo-1: #F28A4B; --cielo-2: #FCD29A; --suelo-1: #8C4A3A; --suelo-2: #5E2F27; --horizonte: #A9452F; --astro: #FFF1B8; --plat-1: #E9A07A; --plat-2: #C96A48; --plat-3: #9E4830; }
+[data-arena="dragon"] { --cielo-1: #5F84D4; --cielo-2: #B9CCF5; --suelo-1: #9FB3C9; --suelo-2: #7489A3; --horizonte: #4F67A8; --plat-1: #D6E0EE; --plat-2: #A9BAD0; --plat-3: #7F93AE; }
+
+.campo-batalla {
+  border-width: 3px;
+  box-shadow: var(--sombra);
+  background:
+    radial-gradient(circle at 84% 15%, var(--astro) 0 3.5%, transparent 4%),
+    repeating-linear-gradient(100deg, rgba(255, 255, 255, 0.08) 0 46px, transparent 46px 92px) 0 54% / 100% 46% no-repeat,
+    linear-gradient(180deg, var(--cielo-1) 0%, var(--cielo-2) 54%, var(--suelo-1) 54%, var(--suelo-2) 100%);
+}
+/* Cerros del horizonte */
+.campo-batalla::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 32%;
+  height: 22.2%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.8;
+  background:
+    radial-gradient(ellipse 22% 100% at 10% 100%, var(--horizonte) 98%, transparent 100%),
+    radial-gradient(ellipse 17% 70% at 38% 100%, var(--horizonte) 98%, transparent 100%),
+    radial-gradient(ellipse 26% 115% at 70% 100%, var(--horizonte) 98%, transparent 100%),
+    radial-gradient(ellipse 15% 60% at 96% 100%, var(--horizonte) 98%, transparent 100%);
+}
+.puesto { z-index: 1; }
+.plataforma {
+  background: radial-gradient(ellipse at 50% 40%, var(--plat-1) 0 35%, var(--plat-2) 70%, var(--plat-3) 100%);
+  box-shadow: inset 0 -6px 0 rgba(35, 40, 56, 0.16), 0 6px 14px rgba(35, 40, 56, 0.12);
+}
+.turno { color: var(--tinta); background: var(--sol); padding: 0.1rem 0.7rem; border-radius: 999px; border: 2px solid var(--tinta); }
+
+/* Cajas de vida tipo consola */
+.info { border-width: 3px; box-shadow: var(--sombra-chica); }
+.info-rival { border-radius: 16px 16px 16px 4px; }
+.info-mia { border-radius: 16px 16px 4px 16px; }
+.vida-etiqueta { background: var(--sol); color: var(--tinta); padding: 0 0.35rem; border-radius: 5px; border: 2px solid var(--tinta); }
+.vida-barra {
+  position: relative;
+  height: 14px;
+  border: 2px solid var(--tinta);
+  background: #2C3142;
+  box-shadow: none;
+}
+.vida-barra::after { /* marcas cada 10% */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(35, 40, 56, 0.35) calc(10% - 1px) 10%);
+  pointer-events: none;
+}
+.vida-relleno, .mini-relleno { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.4) 0 38%, transparent 38%); }
+.vida-relleno[data-nivel="media"], .mini-relleno[data-nivel="media"] { background-color: var(--vida-media); }
+.vida-relleno[data-nivel="baja"], .mini-relleno[data-nivel="baja"] { background-color: var(--vida-baja); }
+.info .exp { height: 6px; border: 2px solid var(--tinta); background: #2C3142; }
+
+/* Números que saltan */
+.numero-flotante {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  z-index: 6;
+  pointer-events: none;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 2.1rem;
+  color: var(--blanco);
+  -webkit-text-stroke: 7px var(--tinta);
+  paint-order: stroke fill;
+  white-space: nowrap;
+}
+.numero-flotante.super { color: #FF8A3D; }
+.numero-flotante.critico { color: var(--sol); font-size: 2.6rem; }
+.numero-flotante.cura { color: #6BE29A; }
+.numero-flotante.aviso { top: 2%; font-size: 1.3rem; color: var(--sol); -webkit-text-stroke-width: 5px; }
+
+/* Diálogo con el triángulo que avisa "hay más" */
+.dialogo {
+  position: relative;
+  border-width: 3px;
+  box-shadow: inset 0 0 0 4px var(--blanco), inset 0 0 0 6px #E1E6EA, var(--sombra);
+}
+.dialogo.esperando::after {
+  content: '';
+  position: absolute;
+  right: 1.2rem;
+  bottom: 1rem;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-top: 10px solid var(--cereza);
+  animation: rebote 0.6s ease-in-out infinite alternate;
+}
+@keyframes rebote { to { transform: translateY(5px); } }
+.panel { border-width: 3px; box-shadow: var(--sombra); }
+
+/* Menú del turno */
+.accion {
+  --acento: var(--tinta);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 4.4rem;
+  border: 3px solid var(--tinta);
+  border-radius: 18px;
+  background: var(--acento);
+  color: var(--blanco);
+  font-family: var(--display);
+  font-size: var(--t1);
+  font-weight: 800;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  box-shadow: var(--sombra);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s;
+}
+.accion::before { /* brillo de plástico */
+  content: '';
+  position: absolute;
+  inset: 0 0 52% 0;
+  background: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+}
+.accion:hover { filter: brightness(1.08); }
+.accion:active { transform: translateY(5px); box-shadow: 0 0 0 var(--tinta); }
+.accion span { position: relative; }
+.accion-icono { position: relative; width: 28px; height: 28px; flex: none; }
+.accion-luchar { --acento: var(--cereza); }
+.accion-equipo { --acento: var(--menta); }
+.accion-mochila { --acento: var(--azul); }
+.accion-rendirse {
+  --acento: var(--blanco);
+  color: var(--pizarra);
+  text-shadow: none;
+  border-color: #CBD2D8;
+  box-shadow: 0 5px 0 #CBD2D8;
+}
+.accion-rendirse::before { display: none; }
+
+/* Ataques con el color de su tipo */
+.mov {
+  position: relative;
+  overflow: hidden;
+  min-height: 4.1rem;
+  padding: 0.5rem 0.8rem;
+  border: 3px solid var(--tinta);
+  border-radius: 16px;
+  background: var(--tipo, #999);
+  color: var(--tipo-texto, var(--tinta));
+  box-shadow: var(--sombra-chica);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s;
+}
+.mov:hover:not(:disabled) { background: var(--tipo, #999); filter: brightness(1.07); }
+.mov:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--tinta); }
+.mov:disabled { filter: grayscale(0.85); opacity: 0.55; }
+.mov-icono { position: absolute; right: -10px; bottom: -12px; width: 66px; height: 66px; opacity: 0.22; }
+.mov strong, .mov-linea, .mov-pista { position: relative; }
+.mov strong { font-size: 1.05rem; }
+.mov-linea { color: inherit; opacity: 0.92; }
+.mov-tipo { background: rgba(0, 0, 0, 0.18); color: inherit; }
+.pp-bajo { padding: 0 0.35rem; border-radius: 5px; background: var(--cereza); color: var(--blanco); opacity: 1; }
+.mov-pista {
+  justify-self: start;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--blanco);
+  border: 2px solid var(--tinta);
+}
+.mov-pista.buena { color: #17703F; }
+.mov-pista.mala { color: var(--pizarra); }
+
+.miembro, .objeto { box-shadow: 0 3px 0 var(--linea); transition: transform 0.08s ease, box-shadow 0.08s ease; }
+.miembro:hover:not(:disabled), .objeto:hover:not(:disabled) { box-shadow: var(--sombra-chica); }
+.miembro:active:not(:disabled), .objeto:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+
+/* Pantalla VS */
+.vs { position: fixed; inset: 0; z-index: 55; overflow: hidden; background: var(--tinta); cursor: pointer; }
+.vs-lado {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 60%;
+  display: flex;
+  gap: 1.2rem;
+  padding: 0 5%;
+}
+.vs-lado-0 {
+  left: 0;
+  align-items: flex-start;
+  padding-top: 9vh;
+  background: var(--color-mio);
+  clip-path: polygon(0 0, 100% 0, 80% 100%, 0 100%);
+}
+.vs-lado-1 {
+  right: 0;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  padding-bottom: 9vh;
+  text-align: right;
+  background: var(--color-rival);
+  clip-path: polygon(20% 0, 100% 0, 100% 100%, 0 100%);
+}
+.vs-lado img { width: min(32vw, 380px); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(10px 10px 0 rgba(35, 40, 56, 0.35)); }
+.vs-texto { display: grid; gap: 0.6rem; align-content: center; }
+.vs-lado-0 .vs-texto { justify-items: start; margin-top: 4rem; }
+.vs-lado-1 .vs-texto { justify-items: end; margin-bottom: 4rem; }
+.vs-nombre {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(2.2rem, 5.5vw, 4.4rem);
+  line-height: 1;
+  color: var(--blanco);
+  -webkit-text-stroke: 8px var(--tinta);
+  paint-order: stroke fill;
+}
+.vs-pokemon {
+  padding: 0.15rem 0.7rem;
+  border: 3px solid var(--tinta);
+  border-radius: 10px;
+  background: var(--blanco);
+  font-family: var(--display);
+  font-weight: 750;
+  font-size: var(--t1);
+}
+.vs-letras {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(5rem, 15vw, 11rem);
+  letter-spacing: -0.04em;
+  color: var(--sol);
+  -webkit-text-stroke: 14px var(--tinta);
+  paint-order: stroke fill;
+  text-shadow: 10px 10px 0 var(--tinta);
+}
+
+/* Tarjetas y ventanas con sombra dura */
+.ficha { position: relative; overflow: hidden; border-width: 3px; box-shadow: var(--sombra); }
+.ficha.ficha-vacia { box-shadow: none; }
+.ficha-marca { position: absolute; right: -24px; top: -20px; width: 210px; height: 210px; opacity: 0.13; color: var(--tinta); }
+.ficha-cabeza { position: relative; }
+.slot:not(.slot-vacio) { box-shadow: 0 3px 0 var(--linea); }
+.cortina-caja, .escena-caja { border-width: 3px; box-shadow: 10px 10px 0 var(--tinta); }
+.inicial { border-width: 3px; box-shadow: var(--sombra); transition: transform 0.12s ease; }
+.inicial:hover { transform: translateY(-4px) rotate(-1deg); }
+.recompensa { box-shadow: 0 4px 0 var(--linea); transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.recompensa:hover { box-shadow: var(--sombra); transform: translateY(-3px); }
+
+/* ---------------- Aventura ---------------- */
+.medalla {
+  width: 48px;
+  height: 52px;
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 24%, 100% 76%, 50% 100%, 0 76%, 0 24%);
+  background: #DDE2E6;
+  color: var(--pizarra);
+}
+.parada:not(:last-child)::after { top: 25px; left: calc(50% + 26px); right: calc(-50% + 26px); height: 4px; }
+.parada.vencida .medalla {
+  background: radial-gradient(circle at 40% 30%, rgba(255, 255, 255, 0.55), transparent 55%), var(--tipo);
+  color: var(--blanco);
+  box-shadow: none;
+}
+.parada.actual .medalla { background: var(--sol); color: var(--tinta); box-shadow: none; }
+.parada.actual { animation: flotar 1.6s ease-in-out infinite alternate; }
+@keyframes flotar { to { transform: translateY(-4px); } }
+.medalla-icono { width: 24px; height: 24px; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.35)); }
+
+.reto { border-width: 3px; box-shadow: 0 7px 0 var(--tinta); }
+.reto-cabeza {
+  position: relative;
+  overflow: hidden;
+  color: var(--texto-arena, var(--tinta));
+  background: linear-gradient(180deg, var(--cielo-1) 0%, var(--cielo-2) 62%, var(--suelo-1) 62%, var(--suelo-2) 100%);
+  padding-bottom: 2.2rem;
+}
+.reto-cabeza .reto-etiqueta { color: inherit; opacity: 0.85; }
+.reto-lider { position: relative; color: var(--blanco); -webkit-text-stroke: 8px var(--tinta); paint-order: stroke fill; text-shadow: 5px 5px 0 var(--tinta); }
+.reto-marca { position: absolute; right: -16px; bottom: -26px; width: 150px; height: 150px; opacity: 0.25; color: var(--blanco); }
+.miembro-aventura { box-shadow: 0 3px 0 var(--linea); }
+
+@media (max-width: 760px) {
+  .vs-lado { width: 78%; }
+  .vs-lado img { width: 44vw; }
+  .accion { min-height: 3.8rem; font-size: var(--t0); }
+}
+
 /* ============================================================ RESPONSIVO */
 @media (max-width: 1000px) {
   .armador { grid-template-columns: 240px minmax(0, 1fr); }

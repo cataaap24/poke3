@@ -4,7 +4,7 @@ Juego de batallas Pokémon por turnos con **toda la lógica en C++17 y programac
 
 **[Jugar en línea](https://cataaap24.github.io/poke3/)**: el motor C++ compilado a WebAssembly corre dentro de tu navegador.
 
-![Batalla: Gengar usa Bola Sombra y el destello del tipo Fantasma cae sobre el rival](docs/capturas/batalla.png)
+![Batalla en la arena de roca: Gengar usa Bola Sombra y el daño salta en números sobre Beldum](docs/capturas/batalla.png)
 
 Empezó como un proyecto de clase en consola. Esa versión, con sus errores corregidos, sigue en [`version-consola/`](version-consola/main.cpp).
 
@@ -16,6 +16,7 @@ Empezó como un proyecto de clase en consola. Esa versión, con sus errores corr
 - Tabla de tipos completa, STAB, golpes críticos, precisión, prioridad y velocidad.
 - Estados alterados: quemadura, parálisis, veneno, sueño y congelación.
 - Mochila con Superpoción, Hiperpoción, Revivir y Cura Total.
+- Pantalla VS al empezar, arenas que cambian según el tipo del rival, números de daño, íconos propios para los 18 tipos y medallas por líder.
 - Gritos reales de cada Pokémon, efectos de sonido y Pokémon variocolor (1 en 64).
 - Historial de partidas con victorias por jugador.
 
@@ -23,14 +24,16 @@ Empezó como un proyecto de clase en consola. Esa versión, con sus errores corr
 
 | | |
 | --- | --- |
-| ![Pantalla de inicio con los modos de juego](docs/capturas/inicio.png) | ![Armado del equipo con la ficha de Garchomp](docs/capturas/equipo.png) |
-| Inicio: tres modos de juego. | Armar el equipo: estadísticas y movimientos reales de la PokeAPI. |
-| ![Movimientos con su tipo, poder, PP y pista de efectividad](docs/capturas/movimientos.png) | ![Dos jugadores: el campo girado para el segundo jugador](docs/capturas/dos-jugadores.png) |
-| Cada movimiento dice su tipo, poder, PP y si es eficaz contra el rival. | Dos jugadores: le toca a Beto y el campo gira hacia su lado. |
-| ![Mapa de la aventura con los 8 líderes y el equipo](docs/capturas/aventura.png) | ![Torchic evolucionando en Combusken](docs/capturas/evolucion.png) |
-| Aventura: líderes por tipo, equipo con nivel y experiencia. | Evolución real: Torchic evoluciona en Combusken y aprende Lanzallamas. |
-| ![Elegir un Pokémon nuevo para el equipo](docs/capturas/recompensa.png) | ![La batalla en un celular](docs/capturas/movil.png) |
-| Después de cada victoria se une un Pokémon nuevo (este Luxio salió variocolor). | También se juega en el celular. |
+| ![Pantalla de inicio con los tres modos de juego](docs/capturas/inicio.png) | ![Pantalla VS al empezar el combate](docs/capturas/vs.png) |
+| Inicio: contra la CPU, dos jugadores o aventura. | Cada combate empieza con la pantalla VS. |
+| ![Armado del equipo con la ficha de Garchomp](docs/capturas/equipo.png) | ![Ataques con el color y el ícono de su tipo](docs/capturas/movimientos.png) |
+| Armar el equipo: estadísticas y movimientos reales de la PokeAPI. | Cada ataque muestra su tipo, poder, PP y si es eficaz contra el rival. |
+| ![Dos jugadores: el campo girado para el segundo jugador](docs/capturas/dos-jugadores.png) | ![Mapa de la aventura con medallas y el equipo evolucionado](docs/capturas/aventura.png) |
+| Dos jugadores: le toca a Beto y el campo gira hacia su lado. | Aventura: medallas por tipo y un equipo que sube de nivel. |
+| ![Combusken evoluciona en Blaziken](docs/capturas/evolucion.png) | ![Elegir un Pokémon nuevo para el equipo](docs/capturas/recompensa.png) |
+| Evolución real: Combusken evoluciona en Blaziken y aprende movimientos nuevos. | Después de cada victoria se une un Pokémon nuevo. |
+
+<p align="center"><img src="docs/capturas/movil.png" width="300" alt="La batalla en un celular, en la arena de planta"></p>
 
 ## Jugar en tu computador (CLion)
 
@@ -185,6 +188,6 @@ El servidor solo escucha en `127.0.0.1`, así que nadie de tu red puede conectar
 - [cpp-httplib](https://github.com/yhirose/cpp-httplib) y [nlohmann/json](https://github.com/nlohmann/json), licencia MIT.
 - Tipografías Bricolage Grotesque y Atkinson Hyperlegible (Google Fonts, licencia OFL).
 - Los gritos se cargan desde la PokeAPI. Los efectos de sonido se generan en el navegador y sus melodías son propias de este proyecto.
-- Los líderes de la aventura son personajes originales.
+- Los líderes de la aventura son personajes originales, y los íconos de tipo se dibujaron para este proyecto.
 
 Pokémon y sus nombres son marcas de Nintendo, Game Freak y The Pokémon Company. Este es un proyecto personal sin fines comerciales.
