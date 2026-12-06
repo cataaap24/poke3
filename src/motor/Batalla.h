@@ -26,6 +26,14 @@
 namespace poke {
 
 enum class Fase { EsperandoAcciones, EsperandoReemplazo, Terminada };
+
+// Opciones que cambian las reglas de una batalla.
+struct OpcionesBatalla {
+    // Lado que gana experiencia al debilitar rivales (-1 = ninguno).
+    // En la aventura es el jugador (lado 0); en combate rapido nadie.
+    int ladoConExperiencia = -1;
+    double multiplicadorExperiencia = 1.0;
+};
 enum class Modo { ContraCPU, DosJugadores };
 
 std::string claveDeFase(Fase f);
@@ -38,7 +46,7 @@ public:
 
     // semilla: opcional. Con semilla fija la batalla es reproducible (pruebas).
     Batalla(std::unique_ptr<Entrenador> jugador1, std::unique_ptr<Entrenador> jugador2, Modo modo,
-            std::optional<std::uint32_t> semilla = std::nullopt);
+            std::optional<std::uint32_t> semilla = std::nullopt, OpcionesBatalla opciones = {});
 
     // No se copia: es duena de los entrenadores y de su historial.
     Batalla(const Batalla&) = delete;
@@ -61,6 +69,12 @@ public:
     std::vector<Evento> registrarReemplazo(int lado, int indicePokemon);
     std::vector<Evento> rendirse(int lado);
 
+    // Cuando la batalla termina, entrega el entrenador (con su equipo) a
+    // quien lo pida: asi la aventura recupera a sus Pokemon con la
+    // experiencia ganada. Despues de esto ese lado ya no se puede consultar.
+    // Es transferencia de propiedad con unique_ptr y std::move.
+    std::unique_ptr<Entrenador> devolverEntrenador(int lado);
+
 private:
     // Las acciones son las unicas clases de afuera que pueden modificar la
     // batalla por dentro (emitir eventos, aplicar dano, cambiar Pokemon).
@@ -77,6 +91,7 @@ private:
     int infligirDanio(int lado, int cantidad, const std::string& texto,
                       double efectividad = 1.0, bool critico = false);
     void entrarPokemon(int lado, int indice);
+    void repartirExperiencia(int ladoGanador, const Pokemon& derrotado);
 
     void resolverTurno();
     void efectosFinDeTurno();
@@ -90,6 +105,7 @@ private:
     std::array<std::unique_ptr<Accion>, 2> pendientes_;
     std::array<bool, 2> reemplazoPendiente_{{false, false}};
     Modo modo_;
+    OpcionesBatalla opciones_;
     Fase fase_ = Fase::EsperandoAcciones;
     int turno_ = 0;
     int ganador_ = SIN_GANADOR;

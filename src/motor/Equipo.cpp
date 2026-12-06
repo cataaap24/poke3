@@ -37,6 +37,18 @@ void Equipo::cambiarActivo(int indice) {
     activo_ = indice;
 }
 
+void Equipo::restaurarTodos() {
+    for (auto& p : miembros_) p->restaurar();
+    activo_ = 0;
+}
+
+void Equipo::ponerPrimero(int indice) {
+    en(indice); // valida el rango
+    // rotate conserva el orden de los demas: [A B C D], ponerPrimero(2) -> [C A B D]
+    std::rotate(miembros_.begin(), miembros_.begin() + indice, miembros_.begin() + indice + 1);
+    activo_ = 0;
+}
+
 int Equipo::vivos() const {
     return static_cast<int>(std::count_if(miembros_.begin(), miembros_.end(),
                                           [](const std::unique_ptr<Pokemon>& p) { return !p->debilitado(); }));

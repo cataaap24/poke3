@@ -25,6 +25,8 @@ enum class TipoEvento {
     Debilitado,  // un Pokemon se debilita
     Cambio,      // entra un Pokemon al combate
     Objeto,      // se usa un objeto de la mochila
+    Experiencia, // un Pokemon gana experiencia (modo aventura)
+    Nivel,       // un Pokemon sube de nivel
     Fin          // termina la batalla
 };
 
@@ -39,6 +41,9 @@ struct Evento {
     bool critico = false;
     std::string detalle;        // nombre del movimiento, clave del estado u objeto
     std::string tipoMovimiento; // Ataque: clave del tipo ("fire") para colorear la animacion
+    int cantidad = 0;           // Experiencia: puntos ganados
+    int nivel = 0;              // Nivel: nivel alcanzado
+    double progreso = 0.0;      // Experiencia / Nivel: avance dentro del nivel (0..1)
 };
 
 std::string claveDeEvento(TipoEvento t);

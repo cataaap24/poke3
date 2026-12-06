@@ -33,6 +33,8 @@ add_library(motor STATIC
     src/motor/Entrenador.cpp
     src/motor/EstrategiaIA.cpp
     src/motor/Batalla.cpp
+    src/motor/Experiencia.cpp
+    src/motor/Aventura.cpp
 )
 target_include_directories(motor PUBLIC src/motor)
 

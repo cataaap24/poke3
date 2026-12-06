@@ -3,11 +3,13 @@
 // acierto o un fallo, y al final el programa devuelve 1 si algo fallo
 // (asi CTest o CLion lo marcan en rojo).
 // ---------------------------------------------------------------------------
-#include "Batalla.h"
+#include "Aventura.h"
+#include "Experiencia.h"
 #include "CalculadoraDanio.h"
 #include "Excepciones.h"
 
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <iostream>
 #include <sstream>
@@ -33,8 +35,9 @@ bool lanza(const std::function<void()>& f) {
 // ---------------------------------------------------------------------------
 DatosMovimiento mov(const std::string& nombre, Tipo tipo, Categoria cat, int poder, int precision = 100,
                     int pp = 15) {
+    static int siguienteId = 1; // cada movimiento con id distinto (no se permiten repetidos)
     DatosMovimiento m;
-    m.id = 1;
+    m.id = siguienteId++;
     m.nombre = nombre;
     m.tipo = tipo;
     m.categoria = cat;
@@ -279,6 +282,216 @@ void pruebaForcejeo() {
     }
 }
 
+
+void pruebaExperiencia() {
+    std::cout << "Experiencia y niveles...\n";
+    COMPROBAR(Experiencia::paraNivel(10) == 1000);
+    COMPROBAR(Experiencia::paraNivel(1) == 0);
+    // Derrotar a alguien de mas nivel da mas experiencia
+    COMPROBAR(Experiencia::porDerrota(100, 20, 10) > Experiencia::porDerrota(100, 20, 30));
+
+    DatosPokemon d = charizard();
+    d.nivelEvolucion = 0;
+    Pokemon c(d, 10);
+    COMPROBAR(c.nivel() == 10 && c.experiencia() == 1000);
+    const int vidaMaxAntes = c.vidaMaxima();
+    c.recibirDanio(5);
+    auto niveles = c.ganarExperiencia(Experiencia::paraNivel(13) - 1000); // justo al 13
+    COMPROBAR(niveles.size() == 3 && niveles.back() == 13 && c.nivel() == 13);
+    COMPROBAR(c.vidaMaxima() > vidaMaxAntes);
+    COMPROBAR(c.vida() == c.vidaMaxima() - 5); // los PS nuevos tambien se suman a la vida actual
+    COMPROBAR(c.progresoNivel() == 0.0);
+    // Experiencia que no corresponde al nivel
+    COMPROBAR(lanza<ErrorDatosInvalidos>([&] { Pokemon p(charizard(), 10, 5000); }));
+    COMPROBAR(lanza<ErrorDatosInvalidos>([&] { Pokemon p(charizard(), 10, 999); }));
+}
+
+DatosPokemon charmander() {
+    DatosPokemon d;
+    d.id = 4; d.nombre = "Charmander"; d.tipos = {Tipo::Fuego};
+    d.base = {39, 52, 43, 60, 50, 65};
+    d.expBase = 62; d.nivelEvolucion = 16; d.idEvolucion = 5;
+    d.movimientos = {mov("Ascuas", Tipo::Fuego, Categoria::Especial, 40), mov("Arañazo", Tipo::Normal, Categoria::Fisico, 40)};
+    return d;
+}
+
+DatosPokemon charmeleon() {
+    DatosPokemon d;
+    d.id = 5; d.nombre = "Charmeleon"; d.tipos = {Tipo::Fuego};
+    d.base = {58, 64, 58, 80, 65, 80};
+    d.expBase = 142; d.nivelEvolucion = 36; d.idEvolucion = 6;
+    d.movimientos = {mov("Lanzallamas", Tipo::Fuego, Categoria::Especial, 90)};
+    return d;
+}
+
+void pruebaEvolucion() {
+    std::cout << "Evolucion...\n";
+    Pokemon p(charmander(), 15);
+    COMPROBAR(!p.puedeEvolucionar());
+    COMPROBAR(lanza<ErrorAccionInvalida>([&] { p.evolucionar(charmeleon()); }));
+    p.ganarExperiencia(Experiencia::paraNivel(16) - p.experiencia());
+    COMPROBAR(p.puedeEvolucionar());
+    COMPROBAR(lanza<ErrorAccionInvalida>([&] { p.evolucionar(charizard()); })); // especie equivocada
+    const int nivel = p.nivel(), exp = p.experiencia();
+    const std::string primerMov = p.movimientos()[0].nombre();
+    p.evolucionar(charmeleon());
+    COMPROBAR(p.nombre() == "Charmeleon" && p.id() == 5);
+    COMPROBAR(p.nivel() == nivel && p.experiencia() == exp);
+    COMPROBAR(p.movimientos()[0].nombre() == primerMov); // conserva sus movimientos
+    COMPROBAR(p.idEvolucion() == 6 && !p.puedeEvolucionar());
+
+    // Cambiar movimientos: si alguno es invalido, no cambia nada
+    auto antes = p.movimientos().size();
+    std::vector<DatosMovimiento> malos = {mov("Lanzallamas", Tipo::Fuego, Categoria::Especial, 90),
+                                          mov("Roto", Tipo::Fuego, Categoria::Especial, 0)};
+    COMPROBAR(lanza<ErrorDatosInvalidos>([&] { p.cambiarMovimientos(malos); }));
+    COMPROBAR(p.movimientos().size() == antes);
+    auto repetido = mov("Lanzallamas", Tipo::Fuego, Categoria::Especial, 90);
+    COMPROBAR(lanza<ErrorDatosInvalidos>([&] { p.cambiarMovimientos({repetido, repetido}); }));
+    p.cambiarMovimientos({mov("Lanzallamas", Tipo::Fuego, Categoria::Especial, 90),
+                          mov("Garra Dragón", Tipo::Dragon, Categoria::Fisico, 80)});
+    COMPROBAR(p.movimientos().size() == 2);
+    // datos() reconstruye todo lo necesario para guardar
+    Pokemon copia(p.datos(), p.nivel(), p.experiencia());
+    COMPROBAR(copia.nombre() == p.nombre() && copia.vidaMaxima() == p.vidaMaxima() && copia.movimientos().size() == 2);
+}
+
+void pruebaEquipo() {
+    std::cout << "Equipo...\n";
+    Equipo eq = equipoDe({charizard(), blastoise(), venusaur()});
+    eq.ponerPrimero(2);
+    COMPROBAR(eq.en(0).nombre() == "Venusaur" && eq.en(1).nombre() == "Charizard" && eq.en(2).nombre() == "Blastoise");
+    eq.en(0).recibirDanio(1000);
+    eq.restaurarTodos();
+    COMPROBAR(eq.en(0).vida() == eq.en(0).vidaMaxima() && eq.indiceActivo() == 0);
+}
+
+// Juega el combate actual de la aventura con un jugador tipo "Normal".
+Fase jugarCombate(Batalla& b, Aleatorio& azar) {
+    auto ref = EstrategiaIA::crear(Dificultad::Normal);
+    int guardia = 0;
+    while (b.fase() != Fase::Terminada && ++guardia < 500) {
+        if (b.necesitaReemplazo(0)) { b.registrarReemplazo(0, ref->elegirReemplazo(b, 0, azar)); continue; }
+        try { b.registrarAccion(0, ref->decidir(b, 0, azar)); }
+        catch (const ErrorJuego&) { b.registrarAccion(0, std::make_unique<AccionAtacar>(0)); }
+    }
+    return b.fase();
+}
+
+void pruebaAventura() {
+    std::cout << "Aventura...\n";
+    Equipo inicial;
+    inicial.agregar(std::make_unique<Pokemon>(charmander(), Aventura::NIVEL_INICIAL));
+    Aventura av("Cata", std::move(inicial));
+    COMPROBAR(av.etapaActual().lider == "Selene" && av.etapaActual().nivel == 7);
+    COMPROBAR(av.equipo().tamano() == 1);
+
+    // Rival debil: dos Pokemon del nivel del primer lider
+    DatosPokemon debil = venusaur();
+    debil.base = {30, 30, 30, 30, 30, 30};
+    debil.expBase = 60;
+    auto batalla = av.iniciarCombate({debil, debil}, 11);
+    COMPROBAR(av.enCombate());
+    COMPROBAR(lanza<ErrorEstadoBatalla>([&] { av.equipo(); }));             // el equipo esta prestado
+    COMPROBAR(lanza<ErrorEstadoBatalla>([&] { av.iniciarCombate({debil}); })); // no dos a la vez
+    COMPROBAR(batalla->entrenador(1).equipo().en(0).nivel() == 7);          // el nivel lo decide la aventura
+
+    Aleatorio azar(5);
+    jugarCombate(*batalla, azar);
+    bool huboExp = false;
+    for (const auto& e : batalla->historial()) if (e.tipo == TipoEvento::Experiencia && e.lado == 0) huboExp = true;
+    COMPROBAR(huboExp);
+    ResultadoCombate r = av.terminarCombate(*batalla);
+    COMPROBAR(!av.enCombate());
+    COMPROBAR(lanza<ErrorEstadoBatalla>([&] { batalla->entrenador(0); }));  // ya lo devolvio
+    COMPROBAR(av.equipo().en(0).experiencia() > Experiencia::paraNivel(Aventura::NIVEL_INICIAL));
+    COMPROBAR(av.equipo().en(0).vida() == av.equipo().en(0).vidaMaxima()); // se curo
+    if (r.victoria) {
+        COMPROBAR(av.progreso().etapa == 1 && r.recompensaDisponible);
+        COMPROBAR(lanza<ErrorEstadoBatalla>([&] { av.iniciarCombate({debil}); })); // falta decidir la recompensa
+        av.aceptarRecompensa(blastoise());
+        COMPROBAR(av.equipo().tamano() == 2 && !av.progreso().recompensaPendiente);
+        COMPROBAR(lanza<ErrorAccionInvalida>([&] { av.aceptarRecompensa(blastoise()); }));
+        av.ponerPrimero(1);
+        COMPROBAR(av.equipo().en(0).nombre() == "Blastoise");
+    } else {
+        COMPROBAR(av.progreso().etapa == 0 && av.progreso().derrotas == 1);
+    }
+}
+
+// Aventura completa con datos realistas: comprueba que el ritmo de
+// experiencia permite llegar al final y que el motor no se traba.
+void pruebaAventuraCompleta() {
+    std::cout << "Aventura completa (simulada)...\n";
+    int completadas = 0, derrotasTotales = 0, avanzaron = 0;
+    for (std::uint32_t semilla = 1; semilla <= 12; ++semilla) {
+        Equipo inicial;
+        inicial.agregar(std::make_unique<Pokemon>(charmander(), Aventura::NIVEL_INICIAL));
+        Aventura av("Cata", std::move(inicial));
+        Aleatorio azar(semilla);
+        int combates = 0;
+        while (!av.completada() && combates < 60) {
+            const auto& etapa = av.etapaActual();
+            // Rivales: especies de fuerza creciente segun la etapa
+            std::vector<DatosPokemon> rival;
+            for (int i = 0; i < etapa.tamanoEquipo; ++i) {
+                // Tipo neutro: la simulacion mide el ritmo de niveles, no los tipos
+                DatosPokemon d = venusaur();
+                d.tipos = {Tipo::Normal};
+                const int b = std::min(100, 50 + av.progreso().etapa * 7);
+                d.base = {b, b, b, b, b, b};
+                d.expBase = 60 + av.progreso().etapa * 25;
+                const int poder = std::min(110, 35 + etapa.nivel * 2);
+                d.movimientos = {mov("Golpe", Tipo::Normal, Categoria::Fisico, poder),
+                                 mov("Rayo", Tipo::Normal, Categoria::Especial, poder - 10)};
+                rival.push_back(d);
+            }
+            auto batalla = av.iniciarCombate(rival, semilla * 100 + combates);
+            jugarCombate(*batalla, azar);
+            ResultadoCombate r = av.terminarCombate(*batalla);
+            ++combates;
+            if (!r.victoria) ++derrotasTotales;
+            if (semilla == 1 && std::getenv("DEPURAR")) {
+                std::cout << "    etapa " << av.progreso().etapa << (r.victoria ? " gano" : " perdio") << " niveles:";
+                for (int i = 0; i < av.equipo().tamano(); ++i) std::cout << " " << av.equipo().en(i).nivel();
+                std::cout << "\n";
+            }
+            for (int i : r.evolucionesPendientes) {
+                if (av.equipo().en(i).idEvolucion() == 5) av.evolucionar(i, charmeleon());
+                else if (av.equipo().en(i).idEvolucion() == 6) { DatosPokemon z = charizard(); z.expBase = 240; av.evolucionar(i, z); }
+            }
+            // Como hace la interfaz: al subir de nivel aprenden movimientos mas fuertes
+            for (int i = 0; i < av.equipo().tamano(); ++i) {
+                const Pokemon& p = av.equipo().en(i);
+                const int poder = std::min(110, 35 + p.nivel() * 2);
+                av.cambiarMovimientos(i, {mov("Propio", p.tipos()[0], Categoria::Especial, poder),
+                                          mov("Cobertura", Tipo::Normal, Categoria::Fisico, poder - 15)});
+            }
+            if (r.recompensaDisponible) {
+                DatosPokemon nuevo = av.equipo().tamano() % 2 ? blastoise() : venusaur();
+                nuevo.movimientos = {mov("Golpe", Tipo::Normal, Categoria::Fisico, 80), mov("Tajo", Tipo::Lucha, Categoria::Fisico, 75)};
+                av.aceptarRecompensa(nuevo);
+            }
+        }
+        if (av.completada()) ++completadas;
+        if (av.progreso().etapa >= 5) ++avanzaron;
+        // Nadie queda muy por debajo del lider al que se enfrenta
+        if (!av.completada()) {
+            for (int i = 0; i < av.equipo().tamano(); ++i) {
+                COMPROBAR(av.equipo().en(i).nivel() >= av.etapaActual().nivel - Aventura::MARGEN_ENTRENAMIENTO - 2);
+            }
+        }
+        if (semilla == 1) {
+            std::cout << "  ejemplo: " << combates << " combates, niveles finales:";
+            for (int i = 0; i < av.equipo().tamano(); ++i) std::cout << " " << av.equipo().en(i).nombre() << " " << av.equipo().en(i).nivel();
+            std::cout << "\n";
+        }
+    }
+    std::cout << "  " << completadas << " de 12 completadas, " << avanzaron << " pasaron del quinto lider, "
+              << derrotasTotales << " derrotas en total\n";
+    COMPROBAR(avanzaron >= 9);
+}
+
 int main() {
     pruebaTipos();
     pruebaEstadisticas();
@@ -289,6 +502,11 @@ int main() {
     pruebaReglasDeBatalla();
     pruebaDosJugadores();
     pruebaForcejeo();
+    pruebaExperiencia();
+    pruebaEvolucion();
+    pruebaEquipo();
+    pruebaAventura();
+    pruebaAventuraCompleta();
     std::cout << "\n" << aciertos << " comprobaciones correctas, " << fallos << " fallidas\n";
     return fallos == 0 ? 0 : 1;
 }

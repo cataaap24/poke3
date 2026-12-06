@@ -1,5 +1,6 @@
 #include "Batalla.h"
 #include "Excepciones.h"
+#include "Experiencia.h"
 
 #include <algorithm>
 
@@ -18,6 +19,8 @@ std::string claveDeEvento(TipoEvento t) {
         case TipoEvento::Debilitado: return "debilitado";
         case TipoEvento::Cambio:     return "cambio";
         case TipoEvento::Objeto:     return "objeto";
+        case TipoEvento::Experiencia: return "experiencia";
+        case TipoEvento::Nivel:      return "nivel";
         case TipoEvento::Fin:        return "fin";
     }
     return "mensaje";
@@ -38,9 +41,10 @@ std::string claveDeModo(Modo m) { return m == Modo::ContraCPU ? "cpu" : "local";
 // Construccion
 // ---------------------------------------------------------------------------
 Batalla::Batalla(std::unique_ptr<Entrenador> j1, std::unique_ptr<Entrenador> j2, Modo modo,
-                 std::optional<std::uint32_t> semilla)
+                 std::optional<std::uint32_t> semilla, OpcionesBatalla opciones)
     : entrenadores_{{std::move(j1), std::move(j2)}},
       modo_(modo),
+      opciones_(opciones),
       azar_(semilla ? Aleatorio(*semilla) : Aleatorio()) {
     if (!entrenadores_[0] || !entrenadores_[1]) throw ErrorDatosInvalidos("Faltan entrenadores");
 
@@ -61,12 +65,21 @@ void Batalla::validarLado(int lado) const {
 
 const Entrenador& Batalla::entrenador(int lado) const {
     validarLado(lado);
+    if (!entrenadores_[lado]) throw ErrorEstadoBatalla("Ese entrenador ya salió de la batalla");
     return *entrenadores_[lado];
 }
 
 Entrenador& Batalla::entrenadorMut(int lado) {
     validarLado(lado);
+    if (!entrenadores_[lado]) throw ErrorEstadoBatalla("Ese entrenador ya salió de la batalla");
     return *entrenadores_[lado];
+}
+
+std::unique_ptr<Entrenador> Batalla::devolverEntrenador(int lado) {
+    validarLado(lado);
+    if (fase_ != Fase::Terminada) throw ErrorEstadoBatalla("La batalla todavía no termina");
+    if (!entrenadores_[lado]) throw ErrorEstadoBatalla("Ese entrenador ya fue devuelto");
+    return std::move(entrenadores_[lado]); // el arreglo queda con nullptr en ese lado
 }
 
 bool Batalla::necesitaAccion(int lado) const {
@@ -111,8 +124,45 @@ int Batalla::infligirDanio(int lado, int cantidad, const std::string& texto, dou
         d.lado = lado;
         d.indice = eq.indiceActivo();
         emitir(d);
+        if (opciones_.ladoConExperiencia == rival(lado)) repartirExperiencia(rival(lado), p);
     }
     return aplicado;
+}
+
+// "Repartir experiencia" de los juegos modernos: el que esta peleando recibe
+// todo y el resto del equipo en pie recibe la mitad.
+void Batalla::repartirExperiencia(int ladoGanador, const Pokemon& derrotado) {
+    Equipo& eq = entrenadorMut(ladoGanador).equipo();
+    for (int i = 0; i < eq.tamano(); ++i) {
+        Pokemon& p = eq.en(i);
+        if (p.debilitado() || p.nivel() >= Experiencia::NIVEL_MAXIMO) continue;
+        int exp = Experiencia::porDerrota(derrotado.expBase(), derrotado.nivel(), p.nivel(),
+                                          opciones_.multiplicadorExperiencia);
+        if (i != eq.indiceActivo()) exp = std::max(1, exp / 2);
+        const std::vector<int> niveles = p.ganarExperiencia(exp);
+
+        Evento e;
+        e.tipo = TipoEvento::Experiencia;
+        e.lado = ladoGanador;
+        e.indice = i;
+        e.cantidad = exp;
+        e.nivel = niveles.empty() ? p.nivel() : niveles.front() - 1;
+        e.progreso = niveles.empty() ? p.progresoNivel() : 1.0;
+        e.texto = p.nombre() + " ganó " + std::to_string(exp) + " puntos de experiencia.";
+        emitir(e);
+        for (size_t k = 0; k < niveles.size(); ++k) {
+            Evento n;
+            n.tipo = TipoEvento::Nivel;
+            n.lado = ladoGanador;
+            n.indice = i;
+            n.nivel = niveles[k];
+            n.vida = p.vida();
+            n.vidaMax = p.vidaMaxima();
+            n.progreso = (k + 1 == niveles.size()) ? p.progresoNivel() : 1.0;
+            n.texto = "¡" + p.nombre() + " subió al nivel " + std::to_string(niveles[k]) + "!";
+            emitir(n);
+        }
+    }
 }
 
 void Batalla::entrarPokemon(int lado, int indice) {

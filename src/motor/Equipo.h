@@ -33,6 +33,11 @@ public:
     void cambiarActivo(int indice);
     bool puedeEntrar(int indice) const;    // misma regla, sin lanzar excepcion
 
+    // Entre combates (Centro Pokemon): todos curados y el primero al frente.
+    void restaurarTodos();
+    // Mueve un Pokemon a la primera posicion: es el que sale al empezar.
+    void ponerPrimero(int indice);
+
     int vivos() const;
     bool todosDebilitados() const { return vivos() == 0; }
 
