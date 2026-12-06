@@ -232,14 +232,29 @@ input:focus-visible, select:focus-visible { border-color: var(--foco); outline-o
   object-fit: contain;
   filter: drop-shadow(0 10px 0 rgba(35, 40, 56, 0.12));
 }
-.vitrina-poke.v1 { width: 56%; left: 22%; bottom: 17%; z-index: 2; }
-.vitrina-poke.v2 { width: 36%; left: 2%; bottom: 30%; z-index: 1; }
-.vitrina-poke.v3 { width: 36%; right: 2%; bottom: 32%; z-index: 1; }
+.vitrina-poke.v1 { width: 50%; left: 25%; bottom: 21%; z-index: 2; }
+.vitrina-poke.v2 { width: 34%; left: 2%; bottom: 34%; z-index: 1; }
+.vitrina-poke.v3 { width: 34%; right: 2%; bottom: 36%; z-index: 1; }
+/* Placa con los nombres, dentro del campo para que la sombra y el giro no la tapen */
 .vitrina-pie {
-  margin: 0.6rem 0 0;
-  color: var(--pizarra);
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  translate: -50% 0;
+  z-index: 3;
+  max-width: 88%;
+  margin: 0;
+  padding: 0.3rem 0.9rem;
+  border: 2px solid var(--tinta);
+  border-radius: 999px;
+  background: var(--blanco);
+  box-shadow: 0 3px 0 var(--tinta);
+  font-family: var(--display);
+  font-weight: 700;
   font-size: var(--t-1);
-  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .estado-servidor { color: #B42318; font-weight: 700; margin: 1rem 0 0; }
@@ -273,9 +288,9 @@ input:focus-visible, select:focus-visible { border-color: var(--foco); outline-o
 .resultados li.vacio { padding: 0.8rem; }
 .resultado {
   display: grid;
-  grid-template-columns: 48px 3.2rem 1fr;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.6rem;
   width: 100%;
   padding: 0.15rem 0.4rem;
   border: 0;
@@ -287,13 +302,13 @@ input:focus-visible, select:focus-visible { border-color: var(--foco); outline-o
 .resultado:hover { background: var(--tiza); }
 .resultado img { image-rendering: pixelated; }
 .numero { color: var(--pizarra); font-variant-numeric: tabular-nums; font-size: var(--t-1); }
-.resultado .nombre { font-weight: 700; }
+.resultado .nombre { font-weight: 700; order: 2; }
+.resultado .numero { order: 3; padding-right: 0.4rem; }
 
 .ficha {
   border: 2px solid var(--tinta);
   border-radius: 24px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--tipo, #ddd) 30%, white) 0 190px, var(--blanco) 190px);
+  background: var(--blanco);
   padding: 1.4rem;
   min-height: 420px;
 }
@@ -304,7 +319,14 @@ input:focus-visible, select:focus-visible { border-color: var(--foco); outline-o
   background: transparent;
 }
 .ficha.ficha-vacia .vacio { max-width: 24ch; text-align: center; }
-.ficha-cabeza { display: flex; gap: 1.2rem; align-items: flex-end; }
+.ficha-cabeza {
+  display: flex;
+  gap: 1.2rem;
+  align-items: flex-end;
+  margin: -1.4rem -1.4rem 0;
+  padding: 1.4rem 1.4rem 0.4rem;
+  background: color-mix(in srgb, var(--tipo, #ddd) 30%, white);
+}
 .ficha-arte { width: 170px; height: 170px; object-fit: contain; margin: -0.6rem 0 -0.4rem -0.4rem; }
 .ficha-datos { display: grid; gap: 0.35rem; padding-bottom: 0.8rem; }
 .ficha-datos h3 { font-size: var(--t4); font-weight: 800; letter-spacing: -0.03em; }
@@ -686,9 +708,8 @@ input:focus-visible, select:focus-visible { border-color: var(--foco); outline-o
   margin: 0 0 1.6rem;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(8, minmax(92px, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 0.4rem;
-  overflow-x: auto;
   position: relative;
 }
 .parada {
@@ -1203,8 +1224,9 @@ body {
 /* Tarjetas y ventanas con sombra dura */
 .ficha { position: relative; overflow: hidden; border-width: 3px; box-shadow: var(--sombra); }
 .ficha.ficha-vacia { box-shadow: none; }
-.ficha-marca { position: absolute; right: -24px; top: -20px; width: 210px; height: 210px; opacity: 0.13; color: var(--tinta); }
-.ficha-cabeza { position: relative; }
+.ficha-marca { position: absolute; z-index: 1; right: -24px; top: -10px; width: 210px; height: 210px; opacity: 0.13; color: var(--tinta); pointer-events: none; }
+.ficha-cabeza { position: relative; overflow: hidden; }
+.ficha-cabeza > :not(.ficha-marca) { position: relative; z-index: 2; }
 .slot:not(.slot-vacio) { box-shadow: 0 3px 0 var(--linea); }
 .cortina-caja, .escena-caja { border-width: 3px; box-shadow: 10px 10px 0 var(--tinta); }
 .inicial { border-width: 3px; box-shadow: var(--sombra); transition: transform 0.12s ease; }
@@ -1246,9 +1268,34 @@ body {
 .reto-marca { position: absolute; right: -16px; bottom: -26px; width: 150px; height: 150px; opacity: 0.25; color: var(--blanco); }
 .miembro-aventura { box-shadow: 0 3px 0 var(--linea); }
 
+@media (max-width: 900px) {
+  .ruta { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 1rem; }
+  .parada:nth-child(4)::after { display: none; }
+  .parada { align-content: start; }
+  .parada-info span { font-size: 0.72rem; }
+}
+
+/* VS en pantallas verticales: un lado arriba y el otro abajo */
+@media (max-aspect-ratio: 1 / 1) {
+  .vs-lado {
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 58%;
+    align-items: center;
+    padding: 0 6%;
+    gap: 4vw;
+  }
+  .vs-lado-0 { top: 0; bottom: auto; padding-top: 0; padding-bottom: 10%; clip-path: polygon(0 0, 100% 0, 100% 78%, 0 100%); }
+  .vs-lado-1 { top: auto; bottom: 0; padding-bottom: 0; padding-top: 10%; clip-path: polygon(0 22%, 100% 0, 100% 100%, 0 100%); }
+  .vs-lado img { width: min(42vw, 300px); flex-shrink: 0; }
+  .vs-texto { min-width: 0; }
+  .vs-lado-0 .vs-texto, .vs-lado-1 .vs-texto { margin: 0; }
+  .vs-nombre { font-size: clamp(1.8rem, 8vw, 3.6rem); -webkit-text-stroke-width: 6px; overflow-wrap: anywhere; }
+  .vs-letras { font-size: clamp(4rem, 22vw, 9rem); }
+}
+
 @media (max-width: 760px) {
-  .vs-lado { width: 78%; }
-  .vs-lado img { width: 44vw; }
   .accion { min-height: 3.8rem; font-size: var(--t0); }
 }
 
@@ -1262,7 +1309,6 @@ body {
 @media (max-width: 760px) {
   .inicio { grid-template-columns: 1fr; min-height: 0; }
   .vitrina { max-width: 340px; }
-  .vitrina-pie { text-align: left; }
   .selector, .fila-campos { grid-template-columns: 1fr; }
   .armador { grid-template-columns: 1fr; }
   .resultados { max-height: 40vh; }

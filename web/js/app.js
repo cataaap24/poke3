@@ -44,8 +44,11 @@ function llenarVitrina() {
   while (ids.size < 3) ids.add(1 + Math.floor(Math.random() * 493));
   const imgs = document.querySelectorAll('.vitrina-poke');
   [...ids].forEach((id, i) => { imgs[i].src = ARTE(id); });
-  const nombres = [...ids].map((id) => app.lista.find((p) => p.id === id)?.nombre).filter(Boolean);
-  $('#vitrina-pie').textContent = nombres.length === 3 ? `${nombres[0]}, ${nombres[1]} y ${nombres[2]}` : '';
+  // v1 va al centro, v2 a la izquierda y v3 a la derecha: el pie los nombra como se ven
+  const nombres = [...ids].map((id) => app.lista.find((p) => p.id === id)?.nombre);
+  const pie = $('#vitrina-pie');
+  pie.textContent = nombres.every(Boolean) ? `${nombres[1]}, ${nombres[0]} y ${nombres[2]}` : '';
+  pie.hidden = !pie.textContent;
 }
 
 function enviarInicio(e) {
@@ -151,7 +154,7 @@ function dibujarFicha() {
   pk.tipos.forEach((t) => tipos.append(chipTipo(t)));
   datos.append(tipos);
   cabeza.append(arte, datos);
-  cont.append(icono(pk.tipos[0], 'ficha-marca'));
+  cabeza.append(icono(pk.tipos[0], 'ficha-marca')); // dentro de la cabeza: no se sale de la franja de color
 
   const stats = crear('dl', 'stats');
   for (const [clave, etiqueta] of NOMBRES_STATS) {
