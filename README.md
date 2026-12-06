@@ -102,8 +102,6 @@ cmake --build build
 
 **Todas las reglas las decide C++**: quién ataca primero, cuánto daño hace, si falla, si quema, qué hace la CPU, cuánta experiencia gana cada uno y cuándo evoluciona. La página solo muestra los eventos que devuelve el motor.
 
-GitHub Pages solo sirve archivos y no puede ejecutar un servidor. Por eso, en cada `push` a `main`, [GitHub Actions](.github/workflows/pages.yml) corre las pruebas, compila el motor y la API a WebAssembly con Emscripten y publica el sitio. Al abrir la página, `web/js/api.js` busca el servidor nativo; si no lo encuentra, carga el motor WebAssembly y le pasa exactamente las mismas peticiones.
-
 La PokeAPI se consulta desde el navegador y no desde C++ porque usa HTTPS, y en C++ con MinGW eso exige instalar OpenSSL en Windows.
 
 ```
