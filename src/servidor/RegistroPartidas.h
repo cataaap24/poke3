@@ -20,7 +20,8 @@ public:
 
     explicit RegistroPartidas(std::filesystem::path ruta);
 
-    void registrar(const Batalla& b);   // agrega el resumen y guarda el archivo
+    // agrega el resumen y guarda el archivo; 'modo' reemplaza al de la batalla (p. ej. "aventura")
+    void registrar(const Batalla& b, const std::string& modo = "");
     nlohmann::json listar() const;      // mas recientes primero
     nlohmann::json estadisticas() const; // victorias por jugador
 

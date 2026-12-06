@@ -6,6 +6,7 @@
 // separado. Toda la conversion vive aqui, en el borde del programa.
 // ---------------------------------------------------------------------------
 #include "Batalla.h"
+#include "Aventura.h"
 #include "Excepciones.h"
 
 #include <nlohmann/json.hpp>
@@ -27,6 +28,13 @@ Json aJson(const Evento& e);
 Json aJson(const std::vector<Evento>& eventos);
 Json aJson(const Pokemon& p);
 Json estadoBatalla(const Batalla& b, const std::string& id);
+
+// Aventura: estado para la interfaz, y formato de guardado en archivo.
+Json estadoAventura(const Aventura& a);
+Json resultadoCombate(const ResultadoCombate& r);
+Json guardarAventura(const Aventura& a);
+std::unique_ptr<Aventura> cargarAventura(const Json& j);
+std::vector<DatosMovimiento> movimientosDesdeJson(const Json& lista);
 
 // Lee un campo obligatorio y, si falta o tiene otro tipo, lanza
 // ErrorDatosInvalidos con un mensaje claro (en vez del error generico de

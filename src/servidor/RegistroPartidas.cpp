@@ -53,7 +53,7 @@ void RegistroPartidas::guardar() const {
     if (ec) std::cerr << "Aviso: no se pudo guardar el historial (" << ec.message() << ")\n";
 }
 
-void RegistroPartidas::registrar(const Batalla& b) {
+void RegistroPartidas::registrar(const Batalla& b, const std::string& modo) {
     nlohmann::json jugadores = nlohmann::json::array();
     for (int lado = 0; lado < 2; ++lado) {
         const Entrenador& ent = b.entrenador(lado);
@@ -68,7 +68,7 @@ void RegistroPartidas::registrar(const Batalla& b) {
     if (b.ganador() == 0 || b.ganador() == 1) ganador = b.entrenador(b.ganador()).nombre();
 
     nlohmann::json resumen = {{"fecha", fechaActual()},
-                              {"modo", claveDeModo(b.modo())},
+                              {"modo", modo.empty() ? claveDeModo(b.modo()) : modo},
                               {"turnos", b.turno()},
                               {"ganador", ganador},
                               {"ladoGanador", b.ganador()},

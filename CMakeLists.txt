@@ -46,6 +46,7 @@ add_executable(poke3
     src/servidor/Servidor.cpp
     src/servidor/Serializacion.cpp
     src/servidor/RegistroPartidas.cpp
+    src/servidor/RegistroAventuras.cpp
 )
 target_link_libraries(poke3 PRIVATE motor)
 # SYSTEM: las advertencias de las bibliotecas externas no se mezclan con las nuestras.

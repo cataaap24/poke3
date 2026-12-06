@@ -11,3 +11,5 @@ build/
 
 # Datos locales del juego
 partidas.json
+aventuras.json
+*.tmp

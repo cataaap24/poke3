@@ -30,6 +30,27 @@ DatosMovimiento movimientoDesdeJson(const Json& j) {
 
 const char* claveCategoria(Categoria c) { return c == Categoria::Fisico ? "fisico" : "especial"; }
 
+Json movimientoAJson(const DatosMovimiento& d) {
+    return {{"id", d.id}, {"nombre", d.nombre}, {"tipo", claveDeTipo(d.tipo)}, {"categoria", claveCategoria(d.categoria)},
+            {"poder", d.poder}, {"precision", d.precision}, {"pp", d.pp}, {"prioridad", d.prioridad},
+            {"nivelCritico", d.nivelCritico}, {"efecto", claveDeEstado(d.efecto)}, {"probEfecto", d.probEfecto},
+            {"drenaje", d.drenaje}};
+}
+
+// Datos de especie completos (lo necesario para reconstruir el Pokemon).
+Json datosPokemonAJson(const DatosPokemon& d) {
+    Json tipos = Json::array();
+    for (Tipo t : d.tipos) tipos.push_back(claveDeTipo(t));
+    Json movs = Json::array();
+    for (const auto& m : d.movimientos) movs.push_back(movimientoAJson(m));
+    return {{"id", d.id}, {"nombre", d.nombre}, {"tipos", tipos},
+            {"stats", {{"ps", d.base.ps}, {"ataque", d.base.ataque}, {"defensa", d.base.defensa},
+                       {"ataqueEsp", d.base.ataqueEsp}, {"defensaEsp", d.base.defensaEsp},
+                       {"velocidad", d.base.velocidad}}},
+            {"movimientos", movs}, {"expBase", d.expBase}, {"nivelEvolucion", d.nivelEvolucion},
+            {"idEvolucion", d.idEvolucion}, {"variocolor", d.variocolor}};
+}
+
 } // namespace
 
 DatosPokemon pokemonDesdeJson(const Json& j) {
@@ -48,7 +69,18 @@ DatosPokemon pokemonDesdeJson(const Json& j) {
         throw ErrorDatosInvalidos("Falta la lista de movimientos de " + d.nombre);
     }
     for (const auto& m : j.at("movimientos")) d.movimientos.push_back(movimientoDesdeJson(m));
+    d.expBase = j.value("expBase", 100);
+    d.nivelEvolucion = j.value("nivelEvolucion", 0);
+    d.idEvolucion = j.value("idEvolucion", 0);
+    d.variocolor = j.value("variocolor", false);
     return d;
+}
+
+std::vector<DatosMovimiento> movimientosDesdeJson(const Json& lista) {
+    if (!lista.is_array()) throw ErrorDatosInvalidos("La lista de movimientos no es válida");
+    std::vector<DatosMovimiento> movs;
+    for (const auto& m : lista) movs.push_back(movimientoDesdeJson(m));
+    return movs;
 }
 
 Equipo equipoDesdeJson(const Json& lista) {
@@ -85,6 +117,15 @@ Json aJson(const Evento& e) {
     }
     if (!e.detalle.empty()) j["detalle"] = e.detalle;
     if (!e.tipoMovimiento.empty()) j["tipoMovimiento"] = e.tipoMovimiento;
+    if (e.tipo == TipoEvento::Experiencia || e.tipo == TipoEvento::Nivel) {
+        j["cantidad"] = e.cantidad;
+        j["nivel"] = e.nivel;
+        j["progreso"] = e.progreso;
+    }
+    if (e.tipo == TipoEvento::Nivel) {
+        j["vida"] = e.vida;
+        j["vidaMax"] = e.vidaMax;
+    }
     return j;
 }
 
@@ -108,6 +149,12 @@ Json aJson(const Pokemon& p) {
     return {{"id", p.id()},
             {"nombre", p.nombre()},
             {"nivel", p.nivel()},
+            {"experiencia", p.experiencia()},
+            {"progreso", p.progresoNivel()},
+            {"nivelEvolucion", p.nivelEvolucion()},
+            {"idEvolucion", p.idEvolucion()},
+            {"puedeEvolucionar", p.puedeEvolucionar()},
+            {"variocolor", p.variocolor()},
             {"tipos", tipos},
             {"vida", p.vida()},
             {"vidaMax", p.vidaMaxima()},
@@ -148,6 +195,77 @@ Json estadoBatalla(const Batalla& b, const std::string& id) {
             {"fase", claveDeFase(b.fase())},
             {"ganador", b.ganador()},
             {"jugadores", jugadores}};
+}
+
+// ---------------------------------------------------------------------------
+// Aventura
+// ---------------------------------------------------------------------------
+Json estadoAventura(const Aventura& a) {
+    Json etapas = Json::array();
+    for (const auto& e : Aventura::etapas()) {
+        etapas.push_back({{"lider", e.lider}, {"titulo", e.titulo}, {"tipo", claveDeTipo(e.tipo)},
+                          {"nivel", e.nivel}, {"tamano", e.tamanoEquipo},
+                          {"dificultad", claveDeDificultad(e.dificultad)}});
+    }
+    const auto& p = a.progreso();
+    Json j = {{"jugador", a.jugador()},
+              {"etapa", p.etapa},
+              {"victorias", p.victorias},
+              {"derrotas", p.derrotas},
+              {"recompensaPendiente", p.recompensaPendiente},
+              {"completada", a.completada()},
+              {"enCombate", a.enCombate()},
+              {"etapas", etapas}};
+    if (!a.enCombate()) {
+        Json equipo = Json::array();
+        for (int i = 0; i < a.equipo().tamano(); ++i) equipo.push_back(aJson(a.equipo().en(i)));
+        j["equipo"] = equipo;
+        j["evolucionesPendientes"] = a.evolucionesPendientes();
+        j["nivelRecompensa"] = a.nivelRecompensa();
+    }
+    return j;
+}
+
+Json resultadoCombate(const ResultadoCombate& r) {
+    Json entrenamientos = Json::array();
+    for (const auto& e : r.entrenamientos) {
+        entrenamientos.push_back({{"indice", e.indice}, {"experiencia", e.experiencia},
+                                  {"nivelAntes", e.nivelAntes}, {"nivelDespues", e.nivelDespues}});
+    }
+    return {{"victoria", r.victoria},
+            {"completada", r.aventuraCompletada},
+            {"recompensa", r.recompensaDisponible},
+            {"evoluciones", r.evolucionesPendientes},
+            {"entrenamientos", entrenamientos}};
+}
+
+Json guardarAventura(const Aventura& a) {
+    Json equipo = Json::array();
+    for (int i = 0; i < a.equipo().tamano(); ++i) {
+        const Pokemon& p = a.equipo().en(i);
+        equipo.push_back({{"datos", datosPokemonAJson(p.datos())}, {"nivel", p.nivel()}, {"experiencia", p.experiencia()}});
+    }
+    const auto& pr = a.progreso();
+    return {{"jugador", a.jugador()},
+            {"version", 1},
+            {"progreso", {{"etapa", pr.etapa}, {"victorias", pr.victorias}, {"derrotas", pr.derrotas},
+                          {"recompensaPendiente", pr.recompensaPendiente}}},
+            {"equipo", equipo}};
+}
+
+std::unique_ptr<Aventura> cargarAventura(const Json& j) {
+    Equipo equipo;
+    for (const auto& m : j.at("equipo")) {
+        equipo.agregar(std::make_unique<Pokemon>(pokemonDesdeJson(m.at("datos")), campo<int>(m, "nivel"),
+                                                 campo<int>(m, "experiencia")));
+    }
+    const Json& p = j.at("progreso");
+    Aventura::Progreso progreso;
+    progreso.etapa = campo<int>(p, "etapa");
+    progreso.victorias = campo<int>(p, "victorias");
+    progreso.derrotas = campo<int>(p, "derrotas");
+    progreso.recompensaPendiente = campo<bool>(p, "recompensaPendiente");
+    return std::make_unique<Aventura>(campo<std::string>(j, "jugador"), std::move(equipo), progreso);
 }
 
 } // namespace poke::json
